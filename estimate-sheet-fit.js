@@ -1,10 +1,14 @@
-/* Estimate sheet print/PDF fit v4: capture the designed 8.5x11 professional
-   letter sheet (footer and full bottom bar included) and place that exact
-   page on Letter paper inside a 0.5in safe inset so printers cannot clip
-   the border or footer wording. Do not reflow or restyle the sheet. */
+/* Estimate sheet print/PDF fit v5: same designed 8.5x11 letter capture as v4
+   (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
+   loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
+   Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '4';
+  var AGB_SHEET_FIT_V = '5';
+  var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
+  var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+  var PDF_WAIT_MS = 20000;
+  var PDF_RETRIES = 3;
 
   function pageSize(){
     var landscape=false;
@@ -283,6 +287,174 @@
     return pdf;
   }
 
+
+  function sleep(ms){
+    return new Promise(function(r){ setTimeout(r, ms); });
+  }
+
+  function uniqueUrls(list){
+    var out=[], seen={};
+    for(var i=0;i<list.length;i++){
+      var u=list[i];
+      if(!u || seen[u]) continue;
+      seen[u]=1;
+      out.push(u);
+    }
+    return out;
+  }
+
+  function pdfLibUrls(){
+    var urls=[];
+    try{ if(global.__agbHtml2pdfSrc) urls.push(String(global.__agbHtml2pdfSrc)); }catch(_){}
+    try{
+      var scripts=(global.document && global.document.getElementsByTagName('script'))||[];
+      for(var i=0;i<scripts.length;i++){
+        var src=scripts[i].getAttribute('src')||scripts[i].src||'';
+        if(/html2pdf/i.test(src)) urls.push(src);
+      }
+    }catch(_){}
+    function addFromBase(href){
+      if(!href) return;
+      try{ urls.push(new URL(PDF_LIB_FILE, href).href); }catch(_){}
+    }
+    try{ addFromBase(global.__agbAppOrigin); }catch(_){}
+    try{ addFromBase(global.document && global.document.baseURI); }catch(_){}
+    try{
+      if(global.opener && !global.opener.closed){
+        addFromBase(global.opener.__agbHtml2pdfSrc || global.opener.location.href);
+      }
+    }catch(_){}
+    try{
+      if(global.parent && global.parent!==global){
+        addFromBase(global.parent.__agbHtml2pdfSrc || global.parent.location.href);
+      }
+    }catch(_){}
+    urls.push(PDF_LIB_CDN);
+    return uniqueUrls(urls);
+  }
+
+  function injectInlinePdfCode(code){
+    if(typeof global.html2pdf==='function') return true;
+    if(!code || !global.document) return false;
+    try{
+      var doc=global.document;
+      var existing=doc.getElementById('agbHtml2pdfInline');
+      if(existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      var s=doc.createElement('script');
+      s.id='agbHtml2pdfInline';
+      s.text=code;
+      (doc.head||doc.documentElement).appendChild(s);
+    }catch(_){}
+    return typeof global.html2pdf==='function';
+  }
+
+  function tryInlinePdfFromHosts(){
+    if(typeof global.html2pdf==='function') return true;
+    var hosts=[];
+    try{ if(global.__agbHtml2pdfCode) hosts.push(global); }catch(_){}
+    try{ if(global.opener && !global.opener.closed && global.opener.__agbHtml2pdfCode) hosts.push(global.opener); }catch(_){}
+    try{ if(global.parent && global.parent!==global && global.parent.__agbHtml2pdfCode) hosts.push(global.parent); }catch(_){}
+    for(var i=0;i<hosts.length;i++){
+      try{ if(injectInlinePdfCode(hosts[i].__agbHtml2pdfCode)) return true; }catch(_){}
+    }
+    return typeof global.html2pdf==='function';
+  }
+
+  function loadScriptUrl(url, timeoutMs){
+    return new Promise(function(resolve, reject){
+      if(!url || !global.document){ reject(new Error('no url')); return; }
+      var doc=global.document;
+      var s=doc.createElement('script');
+      s.src=url;
+      s.async=true;
+      var done=false;
+      var t=setTimeout(function(){
+        if(done) return;
+        done=true;
+        try{ if(s.parentNode) s.parentNode.removeChild(s); }catch(_){}
+        reject(new Error('timeout'));
+      }, timeoutMs||PDF_WAIT_MS);
+      s.onload=function(){ if(done) return; done=true; clearTimeout(t); resolve(url); };
+      s.onerror=function(){
+        if(done) return;
+        done=true;
+        clearTimeout(t);
+        try{ if(s.parentNode) s.parentNode.removeChild(s); }catch(_){}
+        reject(new Error('error'));
+      };
+      (doc.head||doc.documentElement).appendChild(s);
+    });
+  }
+
+  async function ensureHtml2pdf(){
+    if(typeof global.html2pdf==='function') return true;
+    if(global.__agbBlockHtml2pdf) return false;
+    if(tryInlinePdfFromHosts()) return true;
+    var urls=pdfLibUrls();
+    for(var pass=0; pass<PDF_RETRIES; pass++){
+      for(var i=0;i<urls.length;i++){
+        if(typeof global.html2pdf==='function') return true;
+        if(global.__agbBlockHtml2pdf) return false;
+        try{ await loadScriptUrl(urls[i], PDF_WAIT_MS); }catch(_){}
+        var wait=0;
+        while(typeof global.html2pdf!=='function' && wait<20){ await sleep(50); wait++; }
+        if(typeof global.html2pdf==='function') return true;
+        if(tryInlinePdfFromHosts()) return true;
+      }
+    }
+    var grace=0;
+    while(typeof global.html2pdf!=='function' && !global.__agbBlockHtml2pdf && grace<50){
+      await sleep(100);
+      grace++;
+    }
+    return typeof global.html2pdf==='function';
+  }
+
+  function fallbackPrintPdf(){
+    try{ if(typeof fitSheetToOnePrintedPage==='function') fitSheetToOnePrintedPage(); }catch(_){}
+    var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    var msg=isIOS
+      ? 'The PDF download tool did not load on this phone. The print screen will open instead. Tap the share button, then choose “Save as PDF”.'
+      : 'The PDF download tool did not load. The print dialog will open instead. Choose “Save as PDF” as the printer destination.';
+    try{ global.alert(msg); }catch(_){}
+    try{ global.focus(); global.print(); }catch(_){}
+  }
+
+  function patchSheetSaveTimeout(win){
+    if(!win || win.__agbSaveTimeoutPatched) return;
+    var orig=win.saveSheetEditsNow;
+    if(typeof orig!=='function') return;
+    win.__agbSaveTimeoutPatched=true;
+    win.saveSheetEditsNow=function(){
+      var p=orig.apply(win, arguments);
+      if(!(p && typeof p.then==='function')) return p;
+      var SAVE_MS=win.__agbSaveTimeoutMs||global.__agbSaveTimeoutMs||20000;
+      var settled=false;
+      var timed=new Promise(function(resolve){
+        win.setTimeout(function(){
+          if(settled) return;
+          try{
+            var btn=win.document && win.document.getElementById('sheetSaveBtn');
+            if(btn){
+              btn.disabled=false;
+              var label=btn.textContent||'';
+              if(label==='Saving…' || label==='Saving...') btn.textContent='Save Changes';
+            }
+            if(typeof win.showSheetSaveStatus==='function'){
+              win.showSheetSaveStatus('Save is taking too long. The estimator tab may be in the background. Bring that tab back, then press Retry.','err');
+            }
+            try{ win._sheetSaveRunning=null; }catch(_){}
+          }catch(_){}
+          resolve(false);
+        }, SAVE_MS);
+      });
+      return Promise.race([
+        Promise.resolve(p).then(function(v){ settled=true; return v; }, function(err){ settled=true; throw err; }),
+        timed
+      ]);
+    };
+  }
+
   async function downloadEstimatePdf(){
     var sheet=document.querySelector('.sheet');
     if(!sheet) return;
@@ -291,12 +463,11 @@
     var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var canvasScale=isIOS?1.5:2;
     try{
-      var tries=0;
-      while(typeof global.html2pdf!=='function' && tries<40){
-        await new Promise(function(r){setTimeout(r,100);});
-        tries++;
+      var loaded=await ensureHtml2pdf();
+      if(!loaded){
+        fallbackPrintPdf();
+        return;
       }
-      if(typeof global.html2pdf!=='function') throw new Error('PDF library did not load.');
 
       var pg=pageSize();
       try{ if(typeof global.agbFitNoPhotoNotes==='function') global.agbFitNoPhotoNotes(document); }catch(_){}
@@ -409,6 +580,9 @@
     }
     bindDownloadButtons(doc);
     bindCaptureClick(win, doc);
+    try{ patchSheetSaveTimeout(win); }catch(_){}
+    win.agbEnsureHtml2pdf=ensureHtml2pdf;
+    try{ ensureHtml2pdf(); }catch(_){}
     try{
       win.removeEventListener('beforeprint', fitSheetToOnePrintedPage);
       win.removeEventListener('afterprint', clearSheetPrintScale);

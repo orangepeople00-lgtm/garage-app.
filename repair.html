@@ -906,7 +906,7 @@ async function rsDownloadPdf(btn){
   try{
     try{if(typeof window.rsNormalizeSheet==='function')window.rsNormalizeSheet(document);}catch(_){}
     if(typeof window.html2pdf!=='function'){var urls=[];try{urls.push(new URL('vendor/html2pdf.bundle.min.js',location.href).href);}catch(_){}urls.push('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');for(var pass=0;pass<3&&typeof window.html2pdf!=='function';pass++){for(var ui=0;ui<urls.length;ui++){if(typeof window.html2pdf==='function')break;try{await new Promise(function(res,rej){var s=document.createElement('script');s.src=urls[ui];var tm=setTimeout(function(){rej(new Error('timeout'));},20000);s.onload=function(){clearTimeout(tm);res();};s.onerror=function(){clearTimeout(tm);rej(new Error('error'));};document.head.appendChild(s);});}catch(_){}}}if(typeof window.html2pdf!=='function'){throw new Error('PDF library did not load. Check the internet connection and try again.');}}
-    host=document.createElement('div');host.className='noprint';host.style.cssText='position:fixed;left:-20000px;top:0;width:816px;height:1056px;background:#fff;overflow:hidden;z-index:-1';
+    host=document.createElement('div');host.className='noprint';host.style.cssText='position:fixed;left:-20000px;top:0;width:816px;min-height:1056px;background:#fff;overflow:visible;z-index:-1';
     var clone=sheet.cloneNode(true);clone.id='repairSheetPdf';
     var oSv=sheet.querySelectorAll('svg'),cSv=clone.querySelectorAll('svg');
     var PROPS=['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-miterlimit','fill-opacity','stroke-opacity','opacity','fill-rule'];
@@ -926,17 +926,18 @@ async function rsDownloadPdf(btn){
     clone.querySelectorAll('#sheetPhotoSection').forEach(function(el){if(!el.querySelector('img'))el.remove();});
     clone.querySelectorAll('[contenteditable]').forEach(function(el){el.removeAttribute('contenteditable');});
     clone.querySelectorAll('[data-ph]').forEach(function(el){el.removeAttribute('data-ph');});
-    clone.style.cssText+=';width:816px!important;height:1056px!important;min-height:1056px!important;max-height:1056px!important;margin:0!important;box-shadow:none!important;transform:none!important;zoom:1!important;overflow:hidden!important';
+    clone.style.cssText+=';width:816px!important;height:auto!important;min-height:1056px!important;max-height:none!important;margin:0!important;box-shadow:none!important;transform:none!important;zoom:1!important;overflow:visible!important';
     host.appendChild(clone);document.body.appendChild(host);
     await new Promise(function(r){setTimeout(r,60);});
-    var worker=window.html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,x:0,y:0,width:816,height:1056,windowWidth:816,windowHeight:1056},jsPDF:{unit:'in',format:'letter',orientation:'portrait',compress:true}}).from(clone).toCanvas();
+    var H=Math.max(1056,Math.ceil(clone.getBoundingClientRect().height),clone.scrollHeight||0);host.style.height=H+"px";clone.style.setProperty("height",H+"px","important");clone.style.setProperty("max-height",H+"px","important");clone.style.setProperty("overflow","hidden","important");
+    var worker=window.html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,x:0,y:0,width:816,height:H,windowWidth:816,windowHeight:H},jsPDF:{unit:'in',format:'letter',orientation:'portrait',compress:true}}).from(clone).toCanvas();
     var canvas=await worker.get('canvas');
     if(!canvas||!canvas.width)throw new Error('The sheet could not be rendered.');
     var img=canvas.toDataURL('image/jpeg',0.95);
     var pdf=await worker.toPdf().get('pdf');
     var c=pdf.internal.getNumberOfPages();while(c>1){pdf.deletePage(c);c--;}
     pdf.setFillColor(255,255,255);pdf.rect(0,0,8.5,11,'F');
-    pdf.addImage(img,'JPEG',0,0,8.5,11,undefined,'FAST');
+    var dw=8.5*Math.min(1,1056/H);pdf.addImage(img,'JPEG',(8.5-dw)/2,0,dw,11,undefined,'FAST');
     var t=function(sel){var e=sheet.querySelector(sel);return e?(e.textContent||'').trim():'';};
     var name=['Repair Estimate',t('[data-bind="customerName"]'),t('[data-bind="customerAddress"]')].filter(Boolean).join(' - ');
     pdf.save(name.replace(/[\\/:*?"<>|]+/g,'-')+'.pdf');

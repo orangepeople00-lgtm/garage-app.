@@ -1,10 +1,10 @@
-/* Estimate sheet print/PDF fit v5: same designed 8.5x11 letter capture as v4
+/* Estimate sheet print/PDF fit v6: same designed 8.5x11 letter capture as v4
    (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
    loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
    Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '5';
+  var AGB_SHEET_FIT_V = '6';
   var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
   var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   var PDF_WAIT_MS = 20000;
@@ -143,19 +143,53 @@
     sheet.style.transform='translate('+SAFE_MARGIN+'in,'+SAFE_MARGIN+'in) scale('+fit+')';
   }
 
+  /* Collapse every run of whitespace to one space (no backslash escapes, so
+     this file can be pasted into the sheet template string unchanged). */
+  function normText(s){
+    s=String(s||'');
+    var out='', gap=false;
+    for(var i=0;i<s.length;i++){
+      var c=s.charCodeAt(i);
+      if(c<=32 || c===160){ gap=true; continue; }
+      if(gap && out) out+=' ';
+      gap=false;
+      out+=s.charAt(i);
+    }
+    return out;
+  }
+
+  /* True only for the Download PDF control itself: a button, link, input or
+     role=button element whose OWN short label says Download PDF. A container
+     (body, .sheet, the toolbar) that merely contains such a button is not one,
+     so tapping or editing anywhere else on the sheet never starts a download. */
   function isDownloadPdfControl(el){
-    if(!el || !el.getAttribute) return false;
+    if(!el || el.nodeType!==1 || !el.getAttribute) return false;
+    var tag=String(el.tagName||'').toUpperCase();
     var oc=el.getAttribute('onclick')||'';
-    if(/downloadEstimatePdf/.test(oc)) return true;
-    var label=((el.textContent||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.id||'')+' '+(el.className||'')).replace(/\s+/g,' ');
-    if(/download\s*pdf/i.test(label)) return true;
-    if(/\bdownload\b/i.test(el.className||'') && /pdf/i.test(label+oc)) return true;
-    return false;
+    var isControl = tag==='BUTTON' || tag==='A' || tag==='INPUT' || el.getAttribute('role')==='button' || !!oc;
+    if(!isControl) return false;
+    if(oc.indexOf('rsDownloadPdf')>=0) return false;
+    try{ if(!el.ownerDocument.querySelector('.sheet')) return false; }catch(_){}
+    if(oc.indexOf('downloadEstimatePdf')>=0) return true;
+    var label=normText(tag==='INPUT' ? (el.value||el.getAttribute('aria-label')||'') : (el.textContent||'')).toLowerCase();
+    if(!label) label=normText(el.getAttribute('aria-label')||'').toLowerCase();
+    if(!label || label.length>40) return false;
+    return label.indexOf('download')>=0 && label.indexOf('pdf')>=0;
+  }
+
+  function safeFileName(s){
+    var bad='/:*?"<>|'+String.fromCharCode(92), out='', dash=false;
+    s=String(s||'');
+    for(var i=0;i<s.length;i++){
+      var ch=s.charAt(i);
+      if(bad.indexOf(ch)>=0){ if(!dash) out+='-'; dash=true; } else { out+=ch; dash=false; }
+    }
+    return out;
   }
 
   function bindDownloadButtons(doc){
     doc=doc||document;
-    var nodes=doc.querySelectorAll('button, a, input[type="button"], [onclick]');
+    var nodes=doc.querySelectorAll('button, a, input[type="button"], [role="button"], [onclick]');
     for(var i=0;i<nodes.length;i++){
       var el=nodes[i];
       if(!isDownloadPdfControl(el)) continue;
@@ -458,7 +492,14 @@
   async function downloadEstimatePdf(){
     var sheet=document.querySelector('.sheet');
     if(!sheet) return;
-    var filename=(document.title||'Absolute Garage Builders Estimate').replace(/[\\/:*?"<>|]+/g,'-')+'.pdf';
+    if(global.__agbPdfBusy) return;
+    global.__agbPdfBusy=true;
+    try{ await downloadEstimatePdfNow(sheet); }
+    finally{ global.__agbPdfBusy=false; }
+  }
+
+  async function downloadEstimatePdfNow(sheet){
+    var filename=safeFileName(document.title||'Absolute Garage Builders Estimate')+'.pdf';
     var iframe=null;
     var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var canvasScale=isIOS?1.5:2;
@@ -547,8 +588,8 @@
   }
 
   function bindCaptureClick(win, doc){
-    if(win.__agbFitClickBound) return;
-    win.__agbFitClickBound=true;
+    if(win.__agbFitClickBound5) return;
+    win.__agbFitClickBound5=true;
     doc.addEventListener('click', function(ev){
       var el=ev.target;
       while(el && el!==doc){

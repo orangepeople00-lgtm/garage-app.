@@ -5482,7 +5482,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
             try{ await agbEnsureSignedIn(); }catch(e){ return {ok:false,message:agbFriendlySaveError(e)}; }
             const editId=(meta&&meta.id) || window._lastEstimateHistoryId || new URLSearchParams(location.search).get('editEstimate') || '';
             if(!editId) return {ok:false,message:'This sheet is not in Estimate History yet (the first save did not finish). Close the sheet, press Create Estimate Sheet again, then Save.'};
-            const htmlStr=String(html||'');
+            const htmlStr=agbCleanSheetHtml(html);
             if(htmlStr.length<200) return {ok:false,message:'The sheet had not finished loading. Wait a second and press Save again.'};
             const load=await agbDbRetry(()=>garageSb.from('estimate_history').select('*').eq('id',editId).maybeSingle(),'Loading the saved estimate');
             if(load.error) return {ok:false,message:agbFriendlySaveError(load.error)};
@@ -7713,6 +7713,36 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
         }
 
 
+function agbCleanSheetHtml(html){
+  /* Saved sheets may carry copies of the PDF/print script (every version) and the
+     inlined PDF library. Remove them so the one current script is the only one
+     running and saved sheets stay small. */
+  html=String(html||'');
+  try{
+    var CLOSE='</scr'+'ipt>';
+    var ids=['agbHtml2pdfInline','agbHtml2pdfLib'];
+    for(var k=0;k<ids.length;k++){
+      var tag='<script id="'+ids[k]+'"';
+      var a=html.indexOf(tag);
+      while(a>=0){
+        var b=html.indexOf(CLOSE,a);
+        if(b<0) break;
+        html=html.slice(0,a)+html.slice(b+CLOSE.length);
+        a=html.indexOf(tag);
+      }
+    }
+    var MARK='/* Estimate sheet '+'print/PDF fit';
+    var END='})(typeof window!==\'undefined\'?window:this);';
+    var s=html.indexOf(MARK);
+    while(s>=0){
+      var e=html.indexOf(END,s);
+      if(e<0) break;
+      html=html.slice(0,s)+html.slice(e+END.length);
+      s=html.indexOf(MARK);
+    }
+  }catch(_){}
+  return html;
+}
         function preloadHtml2pdfCode(){
             try{ window.__agbHtml2pdfSrc=window.__agbHtml2pdfSrc||new URL('vendor/html2pdf.bundle.min.js', location.href).href; }catch(_){}
             try{ window.__agbAppOrigin=window.__agbAppOrigin||new URL('.', location.href).href; }catch(_){}
@@ -9920,7 +9950,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script src="${agbPdfLibUrl}"><\/script>
+<script async src="${agbPdfLibUrl}"><\/script>
 <title>${esc(customerName)} - Absolute Garage Builders ${salesman.wally ? "Proposal" : "Estimate"}</title>
 <style>
     @page { size: Letter ${sheetIsLandscape?'landscape':'portrait'}; margin: 0; }
@@ -10503,13 +10533,13 @@ function emailEstimateToCustomer(){
   window.location.href='mailto:'+encodeURIComponent(to)+'?subject='+subject+'&body='+body;
 }
 
-/* Estimate sheet print/PDF fit v5: same designed 8.5x11 letter capture as v4
+/* Estimate sheet print/PDF fit v6: same designed 8.5x11 letter capture as v4
    (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
    loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
    Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '5';
+  var AGB_SHEET_FIT_V = '6';
   var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
   var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   var PDF_WAIT_MS = 20000;
@@ -10648,19 +10678,53 @@ function emailEstimateToCustomer(){
     sheet.style.transform='translate('+SAFE_MARGIN+'in,'+SAFE_MARGIN+'in) scale('+fit+')';
   }
 
+  /* Collapse every run of whitespace to one space (no backslash escapes, so
+     this file can be pasted into the sheet template string unchanged). */
+  function normText(s){
+    s=String(s||'');
+    var out='', gap=false;
+    for(var i=0;i<s.length;i++){
+      var c=s.charCodeAt(i);
+      if(c<=32 || c===160){ gap=true; continue; }
+      if(gap && out) out+=' ';
+      gap=false;
+      out+=s.charAt(i);
+    }
+    return out;
+  }
+
+  /* True only for the Download PDF control itself: a button, link, input or
+     role=button element whose OWN short label says Download PDF. A container
+     (body, .sheet, the toolbar) that merely contains such a button is not one,
+     so tapping or editing anywhere else on the sheet never starts a download. */
   function isDownloadPdfControl(el){
-    if(!el || !el.getAttribute) return false;
+    if(!el || el.nodeType!==1 || !el.getAttribute) return false;
+    var tag=String(el.tagName||'').toUpperCase();
     var oc=el.getAttribute('onclick')||'';
-    if(/downloadEstimatePdf/.test(oc)) return true;
-    var label=((el.textContent||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.id||'')+' '+(el.className||'')).replace(/\s+/g,' ');
-    if(/download\s*pdf/i.test(label)) return true;
-    if(/\bdownload\b/i.test(el.className||'') && /pdf/i.test(label+oc)) return true;
-    return false;
+    var isControl = tag==='BUTTON' || tag==='A' || tag==='INPUT' || el.getAttribute('role')==='button' || !!oc;
+    if(!isControl) return false;
+    if(oc.indexOf('rsDownloadPdf')>=0) return false;
+    try{ if(!el.ownerDocument.querySelector('.sheet')) return false; }catch(_){}
+    if(oc.indexOf('downloadEstimatePdf')>=0) return true;
+    var label=normText(tag==='INPUT' ? (el.value||el.getAttribute('aria-label')||'') : (el.textContent||'')).toLowerCase();
+    if(!label) label=normText(el.getAttribute('aria-label')||'').toLowerCase();
+    if(!label || label.length>40) return false;
+    return label.indexOf('download')>=0 && label.indexOf('pdf')>=0;
+  }
+
+  function safeFileName(s){
+    var bad='/:*?"<>|'+String.fromCharCode(92), out='', dash=false;
+    s=String(s||'');
+    for(var i=0;i<s.length;i++){
+      var ch=s.charAt(i);
+      if(bad.indexOf(ch)>=0){ if(!dash) out+='-'; dash=true; } else { out+=ch; dash=false; }
+    }
+    return out;
   }
 
   function bindDownloadButtons(doc){
     doc=doc||document;
-    var nodes=doc.querySelectorAll('button, a, input[type="button"], [onclick]');
+    var nodes=doc.querySelectorAll('button, a, input[type="button"], [role="button"], [onclick]');
     for(var i=0;i<nodes.length;i++){
       var el=nodes[i];
       if(!isDownloadPdfControl(el)) continue;
@@ -10963,7 +11027,14 @@ function emailEstimateToCustomer(){
   async function downloadEstimatePdf(){
     var sheet=document.querySelector('.sheet');
     if(!sheet) return;
-    var filename=(document.title||'Absolute Garage Builders Estimate').replace(/[\\/:*?"<>|]+/g,'-')+'.pdf';
+    if(global.__agbPdfBusy) return;
+    global.__agbPdfBusy=true;
+    try{ await downloadEstimatePdfNow(sheet); }
+    finally{ global.__agbPdfBusy=false; }
+  }
+
+  async function downloadEstimatePdfNow(sheet){
+    var filename=safeFileName(document.title||'Absolute Garage Builders Estimate')+'.pdf';
     var iframe=null;
     var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var canvasScale=isIOS?1.5:2;
@@ -11052,8 +11123,8 @@ function emailEstimateToCustomer(){
   }
 
   function bindCaptureClick(win, doc){
-    if(win.__agbFitClickBound) return;
-    win.__agbFitClickBound=true;
+    if(win.__agbFitClickBound5) return;
+    win.__agbFitClickBound5=true;
     doc.addEventListener('click', function(ev){
       var el=ev.target;
       while(el && el!==doc){
@@ -11289,6 +11360,24 @@ function toggleSheetEditRows(force){
   document.body.classList.toggle('sheet-editing', on);
   const b=document.getElementById('sheetEditRowsBtn'); if(b) b.textContent = on ? 'Done Editing' : 'Edit Rows';
 }
+function sheetOuterHtml(){
+  var h=document.documentElement.outerHTML;
+  try{
+    var CLOSE='</scr'+'ipt>';
+    var ids=['agbHtml2pdfInline','agbHtml2pdfLib'];
+    for(var k=0;k<ids.length;k++){
+      var tag='<script id="'+ids[k]+'"';
+      var a=h.indexOf(tag);
+      while(a>=0){
+        var b=h.indexOf(CLOSE,a);
+        if(b<0) break;
+        h=h.slice(0,a)+h.slice(b+CLOSE.length);
+        a=h.indexOf(tag);
+      }
+    }
+  }catch(e){}
+  return h;
+}
 var _sheetSaveRunning=null;
 function saveSheetEditsNow(){
   if(_sheetSaveRunning) return _sheetSaveRunning; // double-click: one save only
@@ -11305,7 +11394,7 @@ function saveSheetEditsNow(){
       window._sheetCapturing=true;
       const wasEditing=document.body.classList.contains('sheet-editing');
       if(wasEditing) toggleSheetEditRows(false);
-      const html='<!DOCTYPE html>\\n'+document.documentElement.outerHTML;
+      const html='<!DOCTYPE html>\\n'+sheetOuterHtml();
       if(banner) document.body.appendChild(banner);
       if(autoPill) document.body.appendChild(autoPill);
       if(wasEditing) toggleSheetEditRows(true);
@@ -11388,7 +11477,7 @@ function startSheetAutosave(){
     // baseline: the sheet as opened counts as saved, so just opening never writes
     var b=document.getElementById('sheetSaveBanner'), ap=document.getElementById('sheetAutoPill');
     if(b) b.remove(); if(ap) ap.remove();
-    window._sheetLastSavedHtml='<!DOCTYPE html>\\n'+document.documentElement.outerHTML;
+    window._sheetLastSavedHtml='<!DOCTYPE html>\\n'+sheetOuterHtml();
     if(b) document.body.appendChild(b); if(ap) document.body.appendChild(ap);
   }catch(e){}
   var mo=new MutationObserver(function(list){
@@ -13905,13 +13994,13 @@ window.agbVoice=AGBVoiceCore.create({
 
 
 <script type="text/plain" id="agbSheetFitSource">
-/* Estimate sheet print/PDF fit v5: same designed 8.5x11 letter capture as v4
+/* Estimate sheet print/PDF fit v6: same designed 8.5x11 letter capture as v4
    (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
    loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
    Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '5';
+  var AGB_SHEET_FIT_V = '6';
   var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
   var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   var PDF_WAIT_MS = 20000;
@@ -14050,19 +14139,53 @@ window.agbVoice=AGBVoiceCore.create({
     sheet.style.transform='translate('+SAFE_MARGIN+'in,'+SAFE_MARGIN+'in) scale('+fit+')';
   }
 
+  /* Collapse every run of whitespace to one space (no backslash escapes, so
+     this file can be pasted into the sheet template string unchanged). */
+  function normText(s){
+    s=String(s||'');
+    var out='', gap=false;
+    for(var i=0;i<s.length;i++){
+      var c=s.charCodeAt(i);
+      if(c<=32 || c===160){ gap=true; continue; }
+      if(gap && out) out+=' ';
+      gap=false;
+      out+=s.charAt(i);
+    }
+    return out;
+  }
+
+  /* True only for the Download PDF control itself: a button, link, input or
+     role=button element whose OWN short label says Download PDF. A container
+     (body, .sheet, the toolbar) that merely contains such a button is not one,
+     so tapping or editing anywhere else on the sheet never starts a download. */
   function isDownloadPdfControl(el){
-    if(!el || !el.getAttribute) return false;
+    if(!el || el.nodeType!==1 || !el.getAttribute) return false;
+    var tag=String(el.tagName||'').toUpperCase();
     var oc=el.getAttribute('onclick')||'';
-    if(/downloadEstimatePdf/.test(oc)) return true;
-    var label=((el.textContent||'')+' '+(el.getAttribute('aria-label')||'')+' '+(el.id||'')+' '+(el.className||'')).replace(/\s+/g,' ');
-    if(/download\s*pdf/i.test(label)) return true;
-    if(/\bdownload\b/i.test(el.className||'') && /pdf/i.test(label+oc)) return true;
-    return false;
+    var isControl = tag==='BUTTON' || tag==='A' || tag==='INPUT' || el.getAttribute('role')==='button' || !!oc;
+    if(!isControl) return false;
+    if(oc.indexOf('rsDownloadPdf')>=0) return false;
+    try{ if(!el.ownerDocument.querySelector('.sheet')) return false; }catch(_){}
+    if(oc.indexOf('downloadEstimatePdf')>=0) return true;
+    var label=normText(tag==='INPUT' ? (el.value||el.getAttribute('aria-label')||'') : (el.textContent||'')).toLowerCase();
+    if(!label) label=normText(el.getAttribute('aria-label')||'').toLowerCase();
+    if(!label || label.length>40) return false;
+    return label.indexOf('download')>=0 && label.indexOf('pdf')>=0;
+  }
+
+  function safeFileName(s){
+    var bad='/:*?"<>|'+String.fromCharCode(92), out='', dash=false;
+    s=String(s||'');
+    for(var i=0;i<s.length;i++){
+      var ch=s.charAt(i);
+      if(bad.indexOf(ch)>=0){ if(!dash) out+='-'; dash=true; } else { out+=ch; dash=false; }
+    }
+    return out;
   }
 
   function bindDownloadButtons(doc){
     doc=doc||document;
-    var nodes=doc.querySelectorAll('button, a, input[type="button"], [onclick]');
+    var nodes=doc.querySelectorAll('button, a, input[type="button"], [role="button"], [onclick]');
     for(var i=0;i<nodes.length;i++){
       var el=nodes[i];
       if(!isDownloadPdfControl(el)) continue;
@@ -14365,7 +14488,14 @@ window.agbVoice=AGBVoiceCore.create({
   async function downloadEstimatePdf(){
     var sheet=document.querySelector('.sheet');
     if(!sheet) return;
-    var filename=(document.title||'Absolute Garage Builders Estimate').replace(/[\\/:*?"<>|]+/g,'-')+'.pdf';
+    if(global.__agbPdfBusy) return;
+    global.__agbPdfBusy=true;
+    try{ await downloadEstimatePdfNow(sheet); }
+    finally{ global.__agbPdfBusy=false; }
+  }
+
+  async function downloadEstimatePdfNow(sheet){
+    var filename=safeFileName(document.title||'Absolute Garage Builders Estimate')+'.pdf';
     var iframe=null;
     var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var canvasScale=isIOS?1.5:2;
@@ -14454,8 +14584,8 @@ window.agbVoice=AGBVoiceCore.create({
   }
 
   function bindCaptureClick(win, doc){
-    if(win.__agbFitClickBound) return;
-    win.__agbFitClickBound=true;
+    if(win.__agbFitClickBound5) return;
+    win.__agbFitClickBound5=true;
     doc.addEventListener('click', function(ev){
       var el=ev.target;
       while(el && el!==doc){

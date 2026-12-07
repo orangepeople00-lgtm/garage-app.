@@ -905,7 +905,7 @@ async function rsDownloadPdf(btn){
   var host=null;
   try{
     try{if(typeof window.rsNormalizeSheet==='function')window.rsNormalizeSheet(document);}catch(_){}
-    if(typeof window.html2pdf!=='function'){await new Promise(function(res,rej){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=res;s.onerror=function(){rej(new Error('PDF library did not load. Check the internet connection and try again.'));};document.head.appendChild(s);});}
+    if(typeof window.html2pdf!=='function'){var urls=[];try{urls.push(new URL('vendor/html2pdf.bundle.min.js',location.href).href);}catch(_){}urls.push('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');for(var pass=0;pass<3&&typeof window.html2pdf!=='function';pass++){for(var ui=0;ui<urls.length;ui++){if(typeof window.html2pdf==='function')break;try{await new Promise(function(res,rej){var s=document.createElement('script');s.src=urls[ui];var tm=setTimeout(function(){rej(new Error('timeout'));},20000);s.onload=function(){clearTimeout(tm);res();};s.onerror=function(){clearTimeout(tm);rej(new Error('error'));};document.head.appendChild(s);});}catch(_){}}}if(typeof window.html2pdf!=='function'){throw new Error('PDF library did not load. Check the internet connection and try again.');}}
     host=document.createElement('div');host.className='noprint';host.style.cssText='position:fixed;left:-20000px;top:0;width:816px;height:1056px;background:#fff;overflow:hidden;z-index:-1';
     var clone=sheet.cloneNode(true);clone.id='repairSheetPdf';
     var oSv=sheet.querySelectorAll('svg'),cSv=clone.querySelectorAll('svg');

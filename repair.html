@@ -930,7 +930,7 @@ async function rsDownloadPdf(btn){
     host.appendChild(clone);document.body.appendChild(host);
     await new Promise(function(r){setTimeout(r,60);});
     var H=Math.max(1056,Math.ceil(clone.getBoundingClientRect().height),clone.scrollHeight||0);host.style.height=H+"px";clone.style.setProperty("height",H+"px","important");clone.style.setProperty("max-height",H+"px","important");clone.style.setProperty("overflow","hidden","important");
-    var worker=window.html2pdf().set({margin:0,html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,x:0,y:0,width:816,height:H,windowWidth:816,windowHeight:H},jsPDF:{unit:'in',format:'letter',orientation:'portrait',compress:true}}).from(clone).toCanvas();
+    var worker=window.html2pdf().set({margin:0,pagebreak:{mode:[]},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0,x:0,y:0,width:816,height:H,windowWidth:816,windowHeight:H},jsPDF:{unit:'in',format:'letter',orientation:'portrait',compress:true}}).from(clone).toCanvas();
     var canvas=await worker.get('canvas');
     if(!canvas||!canvas.width)throw new Error('The sheet could not be rendered.');
     var img=canvas.toDataURL('image/jpeg',0.95);

@@ -1,11 +1,11 @@
-/* Estimate sheet print/PDF fit v7: a long estimate is captured at its full height (never clipped) and
+/* Estimate sheet print/PDF fit v8: no html2pdf page-break spacers (they pushed the price box off the page); v7: a long estimate is captured at its full height (never clipped) and
    scaled uniformly into the 0.5in inset; v6: same designed 8.5x11 letter capture as v4
    (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
    loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
    Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '7';
+  var AGB_SHEET_FIT_V = '8';
   var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
   var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   var PDF_WAIT_MS = 20000;
@@ -341,9 +341,15 @@
             setTimeout(resolve,3000);
           });
         }
-        var res=await fetch(src,{mode:'cors',credentials:'omit'}).catch(function(){return null;});
+        // Never let a slow photo hang the download: give up on inlining after 8s.
+        var ctl=null; try{ ctl=new AbortController(); }catch(_){}
+        var res=await Promise.race([
+          fetch(src,{mode:'cors',credentials:'omit',signal:ctl?ctl.signal:undefined}).catch(function(){return null;}),
+          sleep(8000).then(function(){ try{ if(ctl) ctl.abort(); }catch(_){} return null; })
+        ]);
         if(res && res.ok){
-          var blob=await res.blob();
+          var blob=await Promise.race([res.blob().catch(function(){return null;}), sleep(8000).then(function(){return null;})]);
+          if(!blob) throw new Error('photo timeout');
           var dataUrl=await new Promise(function(resolve,reject){
             var fr=new FileReader();
             fr.onload=function(){resolve(fr.result);};
@@ -594,6 +600,9 @@
       var crect=clone.getBoundingClientRect();
       var worker=global.html2pdf().set({
         margin:0,
+        // No html2pdf page-break spacers: the sheet is one page. (css mode pushed
+        // the break-inside:avoid price box below the capture on long sheets.)
+        pagebreak:{mode:[]},
         image:{type:'jpeg', quality:0.92},
         html2canvas:{
           scale:canvasScale, useCORS:true, allowTaint:false, backgroundColor:'#ffffff',

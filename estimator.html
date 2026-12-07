@@ -2263,6 +2263,17 @@ body.bg-zinc-950{
                         <span><b>Gable AI: start from an approved gable photo</b><span id="gableRefNote" class="gref-note"></span></span>
                     </label>
 
+                    <!-- Lumberyard Rebate (display only; default OFF; saved with the estimate like every other control) -->
+                    <label id="lumberRebateRow" class="lyr-row col-span-2" for="lumberRebate" title="Display only. The customer sheet shows the price plus $1,500, then a $1,500 Lumberyard Rebate, then your real total. Nothing you charge, save or sell changes.">
+                        <input type="checkbox" id="lumberRebate" autocomplete="off" class="lyr-input" onchange="agbRebateRefresh();">
+                        <span class="lyr-switch" aria-hidden="true"><span class="lyr-knob"></span></span>
+                        <span class="lyr-text">
+                            <span class="lyr-title">Lumberyard Rebate ($1,500)</span>
+                            <span class="lyr-sub" id="lyrSub">Off. Customer sheet shows your total only.</span>
+                        </span>
+                    </label>
+                    <div id="lyrPreview" class="lyr-preview col-span-2 hidden" aria-live="polite"></div>
+
                     <button type="button" onclick="safePrintEstimateSheet()"
                             class="print-action col-span-2 w-full px-3 py-2.5 text-xs font-semibold bg-green-700 hover:bg-green-600 active:bg-green-800 transition-all rounded-xl flex items-center justify-center gap-x-2 text-white">
                         <i class="fa-solid fa-file-invoice"></i>
@@ -4148,6 +4159,8 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
 
         function restoreFormState(state){
             if(!state)return;
+            // Estimates saved before the Lumberyard Rebate existed have no saved value: they show no rebate
+            try{ if(!Object.prototype.hasOwnProperty.call(state,'lumberRebate')){ const lyr=document.getElementById('lumberRebate'); if(lyr) lyr.checked=false; } }catch(e){}
             Object.keys(state).forEach(key=>{
                 if(key==='__extras') return;
                 const item=state[key];
@@ -4185,6 +4198,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
             try{ if(typeof calculateEstimate==='function') calculateEstimate(); }catch(e){}
             try{ if(typeof safeCalculateEstimate==='function') safeCalculateEstimate(); }catch(e){}
             try{ window._libraryPhotoSrcId=null; if(typeof window.agbUpdatePhotoSourceRow==='function') window.agbUpdatePhotoSourceRow(); }catch(e){}
+            try{ agbRebateRefresh(); }catch(e){}
         }
 
         function persistMultiEstimates(){
@@ -5818,6 +5832,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
                     try{ saveSheetPresentationSession(); }catch(e){}
                 }
                 const state=s.calculator_state||null;
+                try{ const lyr=document.getElementById('lumberRebate'); if(lyr) lyr.checked=false; }catch(e){}
                 if(state){
                     Object.entries(state).forEach(([key,value])=>{
                         if(key==='customExtras'||key==='multi_options'||key==='summaryLineOverrides')return;
@@ -9496,6 +9511,7 @@ function agbCleanSheetHtml(html){
                     : 'None');
 
             const quote = document.getElementById('customerQuote').textContent;
+            const rebateOn = agbRebateIsOn();
             const today = new Date().toLocaleDateString('en-US', { month:'2-digit', day:'2-digit', year:'numeric' });
 
             const salesman = getSalesmanProfile();
@@ -9943,6 +9959,14 @@ function agbCleanSheetHtml(html){
                 const raw = (tx[field]!=null && String(tx[field]).length) ? tx[field] : fallback;
                 return '<span class="sheet-edit" contenteditable="true" data-field="'+field+'">'+esc(raw)+'</span>';
             };
+            // Lumberyard Rebate (display only): the REAL total stays in .total-price; these rows only add the
+            // "original price" and the rebate line above it. Orig = displayed total + $1,500 (follows a manual price edit).
+            const rebateTotalTxt = (tx.totalPrice!=null && String(tx.totalPrice).length) ? tx.totalPrice : quote;
+            const rebateOrigTxt = rebateOn ? agbRebateOrigText(rebateTotalTxt) : '';
+            const rebateBoxHtml = (rebateOn && rebateOrigTxt) ? `<div class="rebate-rows" data-rebate="${AGB_REBATE_AMOUNT}">
+                    <div class="rebate-row rebate-orig"><span class="rebate-l">${se('rebateOrigLabel','ORIGINAL PRICE')}</span><span class="rebate-v rebate-orig-val">${esc(rebateOrigTxt)}</span></div>
+                    <div class="rebate-row rebate-credit"><span class="rebate-l">${se('rebateLabel','LUMBERYARD REBATE')}</span><span class="rebate-v">&minus; ${esc(agbRebateMoney(AGB_REBATE_AMOUNT, /\./.test(String(rebateTotalTxt))?2:0))}</span></div>
+                </div>` : '';
 
             const agbPdfLibUrl=(function(){try{return new URL('vendor/html2pdf.bundle.min.js', location.href).href;}catch(e){return 'vendor/html2pdf.bundle.min.js';}})();
             const sheetHtml = `<!DOCTYPE html>
@@ -10415,6 +10439,19 @@ function agbCleanSheetHtml(html){
 
         .actions,.estimate-assistant { display:none !important; }
     }
+
+    /* Lumberyard Rebate rows (only present when the toggle is on): original price, then the rebate, above the real total */
+    .rebate-rows { display:block; background:#fff; border-bottom:1px solid #b9c2d0; }
+    .rebate-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:3px 10px; font-size:12px; line-height:1.15; font-weight:800; color:#071d48; letter-spacing:.2px; }
+    .rebate-row + .rebate-row { border-top:1px solid #dfe5ef; }
+    .rebate-row .sheet-edit { display:inline; padding:0; }
+    .rebate-l { text-align:left; min-width:0; }
+    .rebate-v { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .rebate-orig .rebate-v { color:#5d6b88; text-decoration:line-through; text-decoration-thickness:1.5px; }
+    .rebate-credit { background:#fff6d1; box-shadow:inset 4px 0 0 #ffc400; }
+    .rebate-credit .rebate-v { color:#071d48; font-weight:900; }
+    .wally-sheet .rebate-row { font-size:13.5px; padding:4px 10px; }
+    @media print { .rebate-row { font-size:11.5px!important; padding:2px 9px!important; } .wally-sheet .rebate-row { font-size:12.5px!important; } }
 </style>
 </head>
 <body class="${salesman.wally ? 'wally-sheet' : ''}">
@@ -10468,7 +10505,8 @@ function agbCleanSheetHtml(html){
                 <tbody>${specRows}</tbody>
             </table>
             ${salesman.wally ? `<div class="wally-guarantee">${se('wallyGuarantee','Price Guaranteed For 14 Days')}<br>${se('wallyPromos','All Promos Applied')}</div>` : ''}
-            <div class="total-box">
+            <div class="total-box${rebateBoxHtml ? ' has-rebate' : ''}">
+                ${rebateBoxHtml}
                 <div class="total-label">${se('totalLabel','TOTAL PROJECT PRICE')}</div>
                 <div class="total-price">${se('totalPrice', quote)}</div>
                 ${isSuburb ? `<div class="suburb-price-disclaimer">${se('suburbDisclaimer', (salesman.wally ? 'Proposal' : 'Estimate')+' does not include any required civil engineering, stormwater grading plan, or any required surveys, based on village / city approval as outlined herein.')}</div>` : ''}
@@ -10510,6 +10548,24 @@ const ESTIMATE_SALESMAN=${JSON.stringify(salesmanName||'')};
 const ESTIMATE_SALES_EMAIL=${JSON.stringify(salesmanEmail||'')};
 const ESTIMATE_SALES_PHONE=${JSON.stringify(salesmanPhone||'')};
 
+/* Lumberyard Rebate: the original price always equals the real total + the rebate, even after the total is edited on the sheet */
+function agbRebateSync(){
+  try{
+    var b=document.querySelector('.rebate-rows'); if(!b) return;
+    var t=document.querySelector('.total-price'); var raw=(t&&(t.innerText||t.textContent))||'';
+    var n=parseFloat(raw.replace(/[^0-9.]/g,''));
+    var v=b.querySelector('.rebate-orig-val');
+    if(!isFinite(n)||!/[0-9]/.test(raw)){ b.style.display='none'; return; }
+    b.style.display='';
+    var r=parseFloat(b.getAttribute('data-rebate'))||1500;
+    if(v) v.textContent='$'+(n+r).toLocaleString('en-US',{minimumFractionDigits:/[.]/.test(raw)?2:0,maximumFractionDigits:/[.]/.test(raw)?2:0});
+  }catch(e){}
+}
+document.addEventListener('input',agbRebateSync,true);
+document.addEventListener('keyup',agbRebateSync,true);
+document.addEventListener('blur',agbRebateSync,true);
+agbRebateSync();
+
 function emailEstimateToCustomer(){
   let to=ESTIMATE_EMAIL_TO;
   if(!to){
@@ -10522,7 +10578,7 @@ function emailEstimateToCustomer(){
     'Hi '+(ESTIMATE_CUSTOMER||'there')+',\\n\\n'+
     'Thank you for the opportunity. Attached/printed is your Absolute Garage Builders estimate.\\n\\n'+
     (ESTIMATE_ADDRESS?('Project address: '+ESTIMATE_ADDRESS+'\\n'):'')+
-    (ESTIMATE_QUOTE?('Project price: '+ESTIMATE_QUOTE+'\\n'):'')+
+    (ESTIMATE_QUOTE?('Project price: '+ESTIMATE_QUOTE+(document.querySelector('.rebate-rows .rebate-orig-val')?(' (original price '+document.querySelector('.rebate-rows .rebate-orig-val').textContent+' less a $1,500 Lumberyard Rebate)'):'')+'\\n'):'')+
     '\\nPlease reply with any questions.\\n\\n'+
     'Thank you,\\n'+
     (ESTIMATE_SALESMAN||'Absolute Garage Builders')+
@@ -11962,6 +12018,45 @@ document.addEventListener('click', function(e){
             }, 120);
         }
 
+        /* ===== Lumberyard Rebate (display only) =====
+           When the toggle is ON the customer sheet shows: Original Price (= real total + $1,500), then
+           "- $1,500 Lumberyard Rebate", then TOTAL PROJECT PRICE = the real total. The real total is never changed:
+           it is still the only .total-price on the sheet and everything (save, sold price, jobs) reads that. */
+        const AGB_REBATE_AMOUNT=1500;
+        function agbRebateMoney(n,decimals){
+            return '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+        }
+        // Original price text for a displayed total ("$25,000.00" -> "$26,500.00"); '' when the total is not a number
+        function agbRebateOrigText(totalTxt){
+            const raw=String(totalTxt==null?'':totalTxt);
+            const n=parseFloat(raw.replace(/[^0-9.]/g,''));
+            if(!isFinite(n)||!/[0-9]/.test(raw)) return '';
+            return agbRebateMoney(n+AGB_REBATE_AMOUNT, /\./.test(raw)?2:0);
+        }
+        function agbRebateIsOn(){ const el=document.getElementById('lumberRebate'); return !!(el&&el.checked); }
+        function agbRebateRefresh(){
+            const on=agbRebateIsOn();
+            const sub=document.getElementById('lyrSub'), pv=document.getElementById('lyrPreview');
+            if(sub) sub.textContent=on?'On. Customer sheet shows the original price, a $1,500 rebate, then your real total.':'Off. Customer sheet shows your total only.';
+            if(!pv) return;
+            const q=(document.getElementById('customerQuote')||{}).textContent||'';
+            const orig=agbRebateOrigText(q);
+            if(on&&orig){
+                pv.classList.remove('hidden');
+                pv.innerHTML='Sheet will show: <span class="lyr-strike">'+orig+'</span> &minus; <b>$1,500 Lumberyard Rebate</b> = <b>'+String(q).replace(/[<>&]/g,'')+'</b> <span style="opacity:.7">(your real price, unchanged)</span>';
+            }else{ pv.classList.add('hidden'); pv.textContent=''; }
+        }
+        (function(){
+            function hook(){
+                const cq=document.getElementById('customerQuote');
+                if(!cq||cq._lyrObs) return;
+                cq._lyrObs=true;
+                try{ new MutationObserver(function(){ agbRebateRefresh(); }).observe(cq,{childList:true,characterData:true,subtree:true}); }catch(e){}
+                agbRebateRefresh();
+            }
+            if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',hook); else hook();
+        })();
+
         function startNewEstimate(){
             try{
                 window._lastEstimateHistoryId=null;
@@ -12107,6 +12202,7 @@ document.addEventListener('click', function(e){
             document.getElementById('andrewPermit').checked = false;
             document.getElementById('forceFootingChicago').checked = false;
             document.getElementById('frostProtectedFooting').checked = false;
+            try{ const lyr=document.getElementById('lumberRebate'); if(lyr) lyr.checked=false; agbRebateRefresh(); }catch(e){}
             const customerNameEl = document.getElementById('customerName');
             const customerEmailEl = document.getElementById('customerEmail');
             const customerPhone1El = document.getElementById('customerPhone1');
@@ -12527,6 +12623,21 @@ function toggleStickyInternal(){
 .gref-row.gref-show{display:flex}
 .gref-row input{width:16px;height:16px;flex:none;margin-top:1px}
 .gref-note{display:block;color:#86efac;font-weight:400;margin-top:2px}
+.lyr-row{position:relative;display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid rgba(250,204,21,.45);border-radius:12px;background:#09090b;color:#e4e4e7;cursor:pointer;min-height:48px;-webkit-tap-highlight-color:transparent}
+.lyr-input{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.lyr-switch{flex:none;width:46px;height:26px;border-radius:999px;background:#3f3f46;position:relative;transition:background .15s;border:1px solid #52525b}
+.lyr-knob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.lyr-input:checked + .lyr-switch{background:#eab308;border-color:#facc15}
+.lyr-input:checked + .lyr-switch .lyr-knob{transform:translateX(20px)}
+.lyr-input:focus-visible + .lyr-switch{outline:2px solid #93c5fd;outline-offset:2px}
+.lyr-row:has(.lyr-input:checked){border-color:#facc15;background:#1a1604}
+.lyr-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lyr-title{font-size:13px;font-weight:800;color:#facc15;letter-spacing:.01em;line-height:1.2}
+.lyr-sub{font-size:11px;line-height:1.3;color:#a1a1aa}
+.lyr-preview{padding:7px 10px;border-radius:10px;background:#0b1530;border:1px solid #1e3a8a;color:#dbeafe;font-size:11.5px;line-height:1.35;font-weight:600;word-break:break-word}
+.lyr-preview b{color:#facc15}
+.lyr-preview .lyr-strike{text-decoration:line-through;opacity:.8}
+.lyr-preview.hidden{display:none}
 .rg-ai-toggle{display:flex;align-items:center;gap:6px;width:100%;font-size:11px;color:#e4e4e7;cursor:pointer}
 .rg-ai-toggle input{width:16px;height:16px}
 .rg-mode-note{display:block;color:#93c5fd;margin-top:2px}
@@ -13796,7 +13907,7 @@ window.agbFieldLabel=function(el){ let t=''; try{ if(el.labels&&el.labels[0]) t=
   if(!t){ let p=el.parentElement; for(let k=0;k<4&&p&&!t;k++,p=p.parentElement){ const l=p.querySelector('label'); if(l&&!l.contains(el)) t=l.textContent; else if(l&&l.contains(el)) t=l.textContent; } }
   t=(t||el.getAttribute('aria-label')||el.placeholder||el.title||el.id).replace(/\s+/g,' ').trim(); return t.slice(0,70); };
 window.agbAutoFields=function(known){ const have=new Set(known.map(f=>f[0])); const out=[];
-  const SKIP=/^(agbv|agbLineOv|estimatorSearch|aiPhoto|garagePhoto|rgAiEdit|estimateChangeRequest|gableRefToggle|pl[A-Z]|pcLiteAck|profitSlider|sideDoorsJson|repair|ai[A-Z])/;
+  const SKIP=/^(agbv|agbLineOv|estimatorSearch|aiPhoto|garagePhoto|rgAiEdit|estimateChangeRequest|gableRefToggle|lumberRebate|pl[A-Z]|pcLiteAck|profitSlider|sideDoorsJson|repair|ai[A-Z])/;
   document.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>{ const id=el.id; if(have.has(id)||SKIP.test(id)) return;
     if(el.closest('#agbVoice,#agbLineOvBox,[id*="Modal"],[id*="modal"],#costSheetPrint')) return;
     if(el.getAttribute('aria-hidden')==='true') return;

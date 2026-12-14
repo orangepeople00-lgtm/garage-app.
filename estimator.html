@@ -872,8 +872,7 @@ body.bg-zinc-950{
                         <label class="text-xs text-zinc-400 block mb-0.5">Salesman</label>
                         <select id="salesman" class="calc-input w-full bg-zinc-950 border border-zinc-700 text-white rounded-xl px-3 py-2.5 text-base min-h-[44px] focus:border-blue-500">
                             <option value="ramsey" selected>Ramsey Barakat</option>
-                            <option value="sam">Sam Barakat</option>
-                            <option value="samer">Samer Barakat</option>
+                            <option value="sam">Sam</option>
                             <option value="wally">Wally</option>
                             <option value="tom">Tom Milan</option>
                             <option value="tomb">Tom Bartyzel</option>
@@ -5162,13 +5161,16 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
 
         const SALESMEN = {
             ramsey: { name:'Ramsey Barakat', title:'Sales Manager', phone:'708-663-0197', email:'ramsey.barakat@outlook.com', tagline:'', wally:false },
-            sam:    { name:'Sam Barakat', title:'Sales Consultant', phone:'708-351-6287', email:'samgarageman@yahoo.com', tagline:'', wally:false },
-            samer:  { name:'Samer Barakat', title:'Sales Consultant', phone:'708-351-6287', email:'samgarageman@yahoo.com', tagline:'', wally:false },
+            sam:    { name:'Sam', title:'Owner', phone:'708-351-6287', email:'samgarageman@yahoo.com', tagline:'', wally:false },
             wally:  { name:'Wally B.', title:'Sales Manager/Consultant', phone:'708-205-2882', email:'wally.absolutegarages@gmail.com', tagline:'Building Garages for 14+ Years', wally:true },
             tom:    { name:'Tom', title:'Sales Consultant', phone:'708-334-9470', email:'', tagline:'', wally:false },
             tomb: { name:'Tom Bartyzel', title:'Sales Consultant', phone:'224-628-8710', email:'agbtombartyzel@gmail.com', tagline:'', wally:false }
         };
 
+
+        /* Old saved estimates / links used 'samer' (and similar) for Sam: they all mean the one salesman 'sam'. */
+        const SALES_KEY_ALIASES={samer:'sam',samb:'sam','sam b':'sam','sam b.':'sam','sam barakat':'sam','samer barakat':'sam'};
+        function agbSalesKey(v){ const k=String(v==null?'':v).toLowerCase().trim().replace(/\s+/g,' '); return SALES_KEY_ALIASES[k]||k; }
 
         const GARAGE_SB_URL='https://iomcekniylxfptswcxoi.supabase.co';
         const GARAGE_SB_KEY='sb_publishable_G_ZAnQ_CoJjWsn8-HgduLw_IziPWEmn';
@@ -5599,7 +5601,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
                 const {data:staff}=await garageSb.from('staff_profiles').select('username').eq('id',user.id).single();
                 const select=document.getElementById('salesman');
                 if(!select||!staff?.username)return;
-                const map={ramsey:'ramsey',wally:'wally',tom:'tom',tomb:'tomb',sam:'sam'};
+                const map={ramsey:'ramsey',wally:'wally',tom:'tom',tomb:'tomb',sam:'sam',samer:'sam'};
                 const target=map[staff.username];
                 if(target && Array.from(select.options).some(o=>o.value===target)) select.value=target;
                 try{ applySamDefaults(); calculateEstimate(); }catch(e){}
@@ -5749,7 +5751,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
         function setEstimatorField(id,value){
             const el=document.getElementById(id); if(!el||value===undefined||value===null)return;
             if(el.type==='checkbox'||el.type==='radio') el.checked=!!value;
-            else el.value=String(value);
+            else el.value=String(id==='salesman'?agbSalesKey(value):value);
             if(id==='salesman'){ try{ applySamDefaults(); }catch(e){} }
         }
 
@@ -5984,7 +5986,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
         }
 
         function getSalesmanProfile() {
-            const key = (document.getElementById('salesman') || {}).value || 'ramsey';
+            const key = agbSalesKey((document.getElementById('salesman') || {}).value) || 'ramsey';
             return SALESMEN[key] || SALESMEN.ramsey;
         }
 
@@ -7728,7 +7730,19 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
         }
 
 
-function agbCleanSheetHtml(html){
+function agbFixSamSheet(html){
+  /* 2026-12-14 (owner): Sam is one salesman named 'Sam' with the title 'Owner'. Older saved sheets carry
+     'Samer Barakat' / 'Sam Barakat' + 'Sales Consultant'; show them as Sam / Owner. Other salesmen are untouched. */
+  html=String(html||'');
+  try{
+    html=html.replace(/(data-field="salesmanName"[^>]*>)\s*Sam(?:er)?(?:\s+Barakat)?\s*(<\/span>)/gi,'$1Sam$2');
+    html=html.replace(/(data-field="salesmanName"[^>]*>Sam<\/span>[\s\S]{0,300}?data-field="salesmanTitle"[^>]*>)\s*Sales Consultant\s*(<\/span>)/g,'$1Owner$2');
+    html=html.replace(/(const ESTIMATE_SALESMAN=)"Sam(?:er)?(?: Barakat)?"/g,'$1"Sam"');
+  }catch(_){}
+  return html;
+}
+function agbCleanSheetHtml(html){ return agbFixSamSheet(agbCleanSheetHtml0(html)); }
+function agbCleanSheetHtml0(html){
   /* Saved sheets may carry copies of the PDF/print script (every version) and the
      inlined PDF library. Remove them so the one current script is the only one
      running and saved sheets stay small. */
@@ -9956,7 +9970,9 @@ function agbCleanSheetHtml(html){
 
             const tx = (sheetPres.textOverrides && typeof sheetPres.textOverrides==='object') ? sheetPres.textOverrides : {};
             const se = (field, fallback)=>{
-                const raw = (tx[field]!=null && String(tx[field]).length) ? tx[field] : fallback;
+                let ov = tx[field];
+                if((field==='salesmanName'||field==='salesmanTitle') && agbSalesKey((document.getElementById('salesman')||{}).value)==='sam' && /^(sam(er)?( barakat)?|sales consultant)$/i.test(String(ov||'').trim())) ov = null;
+                const raw = (ov!=null && String(ov).length) ? ov : fallback;
                 return '<span class="sheet-edit" contenteditable="true" data-field="'+field+'">'+esc(raw)+'</span>';
             };
             // Lumberyard Rebate (display only): the REAL total stays in .total-price; these rows only add the

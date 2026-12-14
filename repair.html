@@ -215,7 +215,7 @@ tr.optrow td{background:#fff7e6}
       <div class="sh">👤 Customer &amp; job</div>
       <div class="f2">
         <div><label class="l">Salesman</label><select id="salesman" class="c" onchange="calc()">
-          <option value="ramsey" selected>Ramsey Barakat</option><option value="sam">Sam Barakat</option><option value="samer">Samer Barakat</option><option value="wally">Wally</option><option value="tom">Tom Milan</option><option value="tomb">Tom Bartyzel</option></select></div>
+          <option value="ramsey" selected>Ramsey Barakat</option><option value="sam">Sam</option><option value="wally">Wally</option><option value="tom">Tom Milan</option><option value="tomb">Tom Bartyzel</option></select></div>
         <div><label class="l">Customer Name</label><input id="customerName" class="c" placeholder="Name" oninput="calc()"></div>
         <div><label class="l">Phone</label><input id="customerPhone" class="c" type="tel" placeholder="(773) 555-0000" oninput="calc()"></div>
         <div><label class="l">Email</label><input id="customerEmail" class="c" type="email" placeholder="email@example.com" oninput="calc()"></div>
@@ -358,14 +358,13 @@ async function syncSignedInSalesman(){
         const s=await agbWithTimeout(garageSb.auth.getSession(),8000,'Session'); const user=s&&s.data&&s.data.session&&s.data.session.user; if(!user) return;
         let un=''; try{ const r=await garageSb.from('staff_profiles').select('username').eq('id',user.id).maybeSingle(); un=r.data?.username||''; }catch(e){}
         const name=estimatorStaffName(user,un);
-        const sel=document.getElementById('salesman'); if(SALESMEN[name] && !window._hadDraft){ sel.value=name; calc(); }
+        const sel=document.getElementById('salesman'); const nm=(name==='samer'?'sam':name); if(SALESMEN[nm] && !window._hadDraft){ sel.value=nm; calc(); }
     }catch(e){}
 }
 // ================= Salesmen (same profiles as estimator.html) =================
 const SALESMEN={
     ramsey:{name:'Ramsey Barakat',title:'Sales Manager',phone:'708-663-0197',email:'ramsey.barakat@outlook.com'},
-    sam:{name:'Sam Barakat',title:'Owner',phone:'708-351-6287',email:'samgarageman@yahoo.com'},
-    samer:{name:'Samer Barakat',title:'Sales Consultant',phone:'708-351-6287',email:'samgarageman@yahoo.com'},
+    sam:{name:'Sam',title:'Owner',phone:'708-351-6287',email:'samgarageman@yahoo.com'},
     wally:{name:'Wally B.',title:'Sales Manager/Consultant',phone:'708-205-2882',email:'wally.absolutegarages@gmail.com'},
     tom:{name:'Tom',title:'Sales Consultant',phone:'708-334-9470',email:''},
     tomb:{name:'Tom Bartyzel',title:'Sales Consultant',phone:'224-628-8710',email:'agbtombartyzel@gmail.com'}
@@ -1347,7 +1346,7 @@ function applySnap(o){if(!o)return;window._repairHistoryId=o.history_id||null;wi
   S.damagePhotos=(S.damagePhotos||[]).filter(p=>p.src);
   if($('insuranceJob'))$('insuranceJob').checked=false; // older estimates without the field = not insurance
   if($('photoCount')){ const f=o.fields||{}; const st=o.state||{}; $('photoCount').value=(f.photoCount==null)?(((st.photos||[]).filter(p=>p&&p.src).length>=2)?'2':'1'):String(f.photoCount); }
-  Object.keys(o.fields||{}).forEach(id=>{const el=$(id);if(!el)return;if(el.type==='checkbox')el.checked=!!o.fields[id];else el.value=o.fields[id];});
+  Object.keys(o.fields||{}).forEach(id=>{const el=$(id);if(!el)return;if(el.type==='checkbox')el.checked=!!o.fields[id];else el.value=(id==='salesman'&&o.fields[id]==='samer')?'sam':o.fields[id];});
   renderItems();renderExtras();renderCond();renderPhotos();onProfitMode();
   if(S.sheet_html){S.sheet_sig=sheetSig(compute());}
 }
@@ -1450,7 +1449,7 @@ function applyIncomingUrlOrHandoff(){
   if(ccity) $('customerCity').value=ccity;
   if(cphone) $('customerPhone').value=cphone;
   if(cemail) $('customerEmail').value=cemail;
-  if(sales && SALESMEN[sales]){ $('salesman').value=sales; window._hadDraft=true; }
+  const sales2=(sales==='samer'?'sam':sales); if(sales2 && SALESMEN[sales2]){ $('salesman').value=sales2; window._hadDraft=true; }
   if(wParam && dParam){ $('gW').value=String(Number(wParam)||20); $('gD').value=String(Number(dParam)||20); }
   else if(size){
     const m=String(size).match(/([0-9.]+)\D*?[x×]\D*([0-9.]+)/i);

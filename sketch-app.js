@@ -19,12 +19,17 @@ const SHEETS={
    cReturnFL:[220,512,57,30],cReturnFM:[315,512,58,30],cReturnFR:[421,512,52,30],cReturnRL:[220,577,72,30],cReturnRM:[326,577,58,30],cReturnRR:[416,577,59,30],
    cWater:[314,642,72,28],cRetaining:[216,707,175,28],cSideLine:[138,761,95,28],cRearLine:[363,761,83,28],cRidged:[123,873,60,28],cOrCode:[290,873,69,28],
    cSurvey:[148,914,72,28],cWheeling:[170,970,70,28],cServicePadW:[268,1018,54,27],cServicePadL:[363,1018,58,27],cCollect:[159,1069,137,30],cNotes:[42,1140,420,222],
-   salesman:[194,1413,208,30],salesPhone:[124,1449,202,30]}},
+   salesman:[194,1413,208,30],salesPhone:[124,1449,202,30]},
+  /* y of the printed underline under each field (measured on the template) - values sit just above it */
+  lines:{customerName:73,jobAddress:118,city:155,homePhone:192,workPhone:231,cSizeW:267,cSizeL:267,cApronW:305,cApronL:305,cGrade:396,
+   cReturnFL:532,cReturnFR:534,cReturnRL:596,cReturnRR:596,cWater:685,cRetaining:739,cSideLine:790,cRearLine:790,cRidged:895,cOrCode:895,
+   cSurvey:944,cWheeling:998,cServicePadW:1054,cServicePadL:1054,salesman:1419,salesPhone:1458},noteLines:{cNotes:[1172,38,6]}},
  obstruction:{name:'Obstruction sheet',img:(window.SKETCH_TPL||{}).obstruction||'sketch-assets/obstruction-template.jpg',w:1024,h:1536,draw:{x:404,y:388,w:582,h:1068},docType:'Demolition Sheet',
   fields:{customerName:[184,167,314,29],jobAddress:[145,201,352,29],city:[77,238,420,29],homePhone:[146,272,352,29],workPhone:[145,309,352,29],
    contractor:[626,178,362,29],salesman:[636,216,350,29],oSizeW:[88,389,67,28],oSizeL:[184,389,67,28],oShed:[203,534,42,28],oWallHeight:[223,610,51,28],oNotes:[532,247,452,82]},
   checks:{wood:[159,425],stucco:[159,449],brick:[159,472],block:[159,496],doubleWall:[182,565],partitions:[182,588],wallHeightBox:[182,611],
-   hip:[159,681],gable:[159,704],flat:[159,727],hot:[159,750],shedRoof:[159,773],loft:[216,795],ceiling:[216,818],woodFloor:[165,956],dirt:[165,981]}},
+   hip:[159,681],gable:[159,704],flat:[159,727],hot:[159,750],shedRoof:[159,773],loft:[216,795],ceiling:[216,818],woodFloor:[165,956],dirt:[165,981]},
+  lines:{customerName:184,jobAddress:218,city:254,homePhone:289,workPhone:328,contractor:184,salesman:224,oSizeW:417,oSizeL:417,oShed:559,oWallHeight:630},noteLines:{oNotes:[270,26,3]}},
  /* letter-size sheets drawn by the app itself (no template image). 120 px = 1 printed inch. */
  siteplan:{name:'Proposed site plan',img:'',letter:1,w:1020,h:1320,draw:{x:40,y:140,w:940,h:960},docType:'Site Plan Drawing',docLabel:'Site Plan Drawing',pxf:6,
   fields:{},extra:['spLegal','spStreet','sheetDate','contractor','spNotes']},
@@ -164,7 +169,8 @@ const r2=v=>Math.round(v*100)/100;
 /* ---------- geometry helpers ---------- */
 function boxCorners(o){return R.boxCorners(o)}
 function anchorsAndSegs(exceptId){const A=[],Sg=[];(S().objects||[]).forEach(o=>{if(o.id===exceptId)return;
-  if(o.g==='pts'&&o.type!=='free'&&o.type!=='dimension'){const p=o.pts,cc=o.closed?centroid(o):null;p.forEach(q=>A.push(q));for(let i=0;i<p.length-1;i++)Sg.push(Object.assign([p[i],p[i+1]],{c:cc}));if(o.closed&&p.length>2)Sg.push(Object.assign([p[p.length-1],p[0]],{c:cc}));}
+  if(o.g==='pts'&&o.curve){A.push(o.pts[0],o.pts[o.pts.length-1])}
+  else if(o.g==='pts'&&o.type!=='free'&&o.type!=='dimension'){const p=o.pts,cc=o.closed?centroid(o):null;p.forEach(q=>A.push(q));for(let i=0;i<p.length-1;i++)Sg.push(Object.assign([p[i],p[i+1]],{c:cc}));if(o.closed&&p.length>2)Sg.push(Object.assign([p[p.length-1],p[0]],{c:cc}));}
   else if(o.g==='box'&&(o.form==='rect'||o.type==='housecorner')){const c=boxCorners(o);if(o.type==='housecorner'){A.push(c[3],c[0],c[1]);Sg.push([c[3],c[0]],[c[0],c[1]]);}else{c.forEach(q=>A.push(q));for(let i=0;i<4;i++)Sg.push(Object.assign([c[i],c[(i+1)%4]],{c:[o.cx,o.cy]}));}}
  });return{A,Sg};}
 function toLocal(o,p){return R.rot(p,[o.cx,o.cy],-(o.rot||0))}
@@ -192,7 +198,7 @@ function txt(x,y,s,o){o=o||{};const fs=o.fs||15,anchor=o.anchor||'middle';return
 function sheetDate(){return String(st.fields.sheetDate||'').trim()||new Date().toLocaleDateString('en-US')}
 function addrLine(){return [st.fields.jobAddress,st.fields.city].map(v=>String(v||'').trim()).filter(Boolean).join(', ')}
 function fitTxt(x,y,v,w,o){o=o||{};const fs=o.fs||16,wt=o.wt||800;const tw=textW(v,fs,wt);return txt(x,y,v,Object.assign({halo:false,fit:tw>w?w:0},o,{fs,wt}))}
-function cell(x,y,w,h,k,v){let s='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.5"/>';s+=txt(x+6,y+13,k,{fs:10,wt:800,anchor:'start',halo:false,fill:'#475569'});if(v)s+=fitTxt(x+8,y+h-9,v,w-16,{fs:17,anchor:'start'});return s}
+function cell(x,y,w,h,k,v){let s='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.5"/>';s+=txt(x+6,y+13,k,{fs:10,wt:800,anchor:'start',halo:false,fill:'#475569'});const ly=y+h-7;if(k)s+='<line x1="'+(x+8)+'" y1="'+ly+'" x2="'+(x+w-8)+'" y2="'+ly+'" stroke="#94a3b8" stroke-width="1"/>';if(v)s+=lineVal(x+9,ly,v,w-18,{fs:17,wt:800});return s}
 function chromeSVG(){const sh=SH();if(!sh.letter)return '';const d=sh.draw;let s='<rect x="0" y="0" width="'+sh.w+'" height="'+sh.h+'" fill="#fff"/><rect x="24" y="24" width="'+(sh.w-48)+'" height="'+(sh.h-48)+'" fill="none" stroke="#111" stroke-width="3"/>';
  s+='<rect x="'+d.x+'" y="'+d.y+'" width="'+d.w+'" height="'+d.h+'" fill="none" stroke="#111" stroke-width="1"/>';
  const ftIn=r2(120/pxf());
@@ -206,11 +212,11 @@ function chromeSVG(){const sh=SH();if(!sh.letter)return '';const d=sh.draw;let s
   const notes=String(st.fields.spNotes||'').trim();if(notes)wrap(notes,500,15).slice(0,7).forEach((ln,i)=>{s+=txt(50,y+38+i*19,ln,{fs:15,wt:700,anchor:'start',halo:false})});
   const x=576,w=404;s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="28" fill="#0f274b"/>'+txt(x+w/2,y+20,'PROPOSED SITE PLAN',{fs:15,wt:900,halo:false,fill:'#fff'});
   const rows=[['CUSTOMER',st.fields.customerName],['ADDRESS',addrLine()],['DATE',sheetDate()],['SALESMAN',st.fields.salesman],['CONTRACTOR',String(st.fields.contractor||'').trim()||'Absolute Garage Builders']];
-  rows.forEach((r,i)=>{s+=cell(x,y+28+i*28,w,28,'',null);s+=txt(x+8,y+28+i*28+19,r[0],{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});const v=String(r[1]||'').trim();if(v)s+=fitTxt(x+108,y+28+i*28+20,v,w-116,{fs:15,anchor:'start'});s+='<line x1="'+(x+100)+'" y1="'+(y+28+i*28)+'" x2="'+(x+100)+'" y2="'+(y+56+i*28)+'" stroke="#111"/>'});
+  rows.forEach((r,i)=>{s+=cell(x,y+28+i*28,w,28,'',null);s+=txt(x+8,y+28+i*28+19,r[0],{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});const ly=y+28+i*28+22;s+='<line x1="'+(x+108)+'" y1="'+ly+'" x2="'+(x+w-8)+'" y2="'+ly+'" stroke="#94a3b8" stroke-width="1"/>';const v=String(r[1]||'').trim();if(v)s+=lineVal(x+109,ly+1,v,w-118,{fs:15,wt:800});s+='<line x1="'+(x+100)+'" y1="'+(y+28+i*28)+'" x2="'+(x+100)+'" y2="'+(y+56+i*28)+'" stroke="#111"/>'});
  }else{
   const y=1206,h=74;const cols=[[40,210,'TITLE',String(st.fields.bTitle||'').trim().toUpperCase()||'DRAWING'],[250,250,'CUSTOMER',st.fields.customerName],[500,330,'ADDRESS',addrLine()],[830,150,'DATE',sheetDate()]];
   cols.forEach(c=>{s+=cell(c[0],y,c[1],h/2+6,c[2],String(c[3]||'').trim())});
-  const notes=String(st.fields.bNotes||'').trim();s+=cell(40,y+h/2+6,940,h/2-6,'',null);s+=txt(48,y+h-10,'NOTES',{fs:10,wt:900,anchor:'start',halo:false,fill:'#475569'});if(notes)s+=fitTxt(100,y+h-10,notes.replace(/\s+/g,' '),870,{fs:14,anchor:'start',wt:700});
+  const notes=String(st.fields.bNotes||'').trim();s+=cell(40,y+h/2+6,940,h/2-6,'',null);s+=txt(48,y+h-12,'NOTES',{fs:10,wt:900,anchor:'start',halo:false,fill:'#475569'});s+='<line x1="98" y1="'+(y+h-7)+'" x2="972" y2="'+(y+h-7)+'" stroke="#94a3b8" stroke-width="1"/>';if(notes)s+=lineVal(100,y+h-7,notes.replace(/\s+/g,' '),870,{fs:14,wt:700});
   s+=txt(d.x+d.w-6,d.y+d.h+12,'SCALE: 1" = '+ftIn+"'",{fs:10,wt:700,anchor:'end',halo:false,fill:'#475569'});
  }
  return s;}
@@ -220,10 +226,13 @@ function fieldsSVG(){const sh=SH();let s='';
    if(id==='contractor'&&!v)v='Absolute Garage Builders';
    if(id==='cCollect'&&v){v='COLLECT '+(/^\$/.test(v.replace(/^collect\s*/i,''))?'':'$')+v.replace(/^collect\s*/i,'')}
    if(!v)return;const [x,y,w,h]=b;
-   if(id==='cNotes'||id==='oNotes'){const lh=id==='cNotes'?30:27,fs=17,ind=id==='oNotes'?84:0;const lines=wrapFirst(v,w-12,fs,ind);lines.slice(0,Math.floor((h+4)/lh)).forEach((ln,i)=>{s+=txt(x+6+(i===0?ind:0),y+lh*(i+1)-8,ln,{fs,anchor:'start',halo:false})});return;}
-   const fs=20;const tw=textW(v,fs,900);s+=txt(x+w/2,y+h-8,v,{fs,wt:900,halo:false,fit:tw>w-6?w-6:0});});
+   const nl=sh.noteLines&&sh.noteLines[id];
+   if(nl){const [y0,lh,max]=nl,fs=17,ind=id==='oNotes'?84:0;const lines=wrapFirst(v,w-12,fs,ind);lines.slice(0,max).forEach((ln,i)=>{s+=fitTxt(x+6+(i===0?ind:0),y0+i*lh-5,ln,w-12-(i===0?ind:0),{fs,anchor:'start'})});return;}
+   s+=lineVal(x+6,(sh.lines&&sh.lines[id])||(y+h-3),v,w-10,{gap:3,center:w<=100});});
  if(sh.checks)Object.entries(sh.checks).forEach(([k,xy])=>{if(st.checks[k])s+=txt(xy[0]+12,xy[1]+18,'X',{fs:20,wt:900,halo:false})});
  return s;}
+/* a filled-in value sitting ON its underline: left-aligned, baseline just above the line, shrunk to fit when long */
+function lineVal(x,lineY,v,w,o){o=o||{};let fs=o.fs||20;const wt=o.wt||900,min=o.min||12;const tw=textW(v,fs,wt);if(tw>w)fs=Math.max(min,Math.floor(fs*w/tw*10)/10);const gap=o.gap==null?5:o.gap;return txt(o.center?x+w/2:x,lineY-gap,v,{fs,wt,anchor:o.center?'middle':'start',halo:false,fill:o.fill,fit:textW(v,fs,wt)>w?w:0})}
 function wrapFirst(t,w,fs,ind){if(!ind)return wrap(t,w,fs);const words=String(t).split(/\s+/);let first='';while(words.length&&textW((first?first+' ':'')+words[0],fs,800)<=w-ind)first=(first?first+' ':'')+words.shift();return [first].concat(words.length?wrap(words.join(' '),w,fs):[])}
 function wrap(t,w,fs){const out=[];String(t).split(/\n/).forEach(par=>{let line='';par.split(/\s+/).forEach(wd=>{const tr=line?line+' '+wd:wd;if(textW(tr,fs,800)>w&&line){out.push(line);line=wd}else line=tr});out.push(line)});return out}
 function styleOf(o){const t=o.type;
@@ -365,7 +374,7 @@ function toolHint(){const it=IT[st.item];if(st.tool==='select')return hint('Tap 
 
 /* ---------- creating objects ---------- */
 function newObj(type,geo){return Object.assign({id:uid(),type,label:''},geo)}
-function addObj(o){snap();S().objects.push(o);changed();return o}
+function addObj(o){snap();S().objects.push(o);if(st.tool==='draw'){st.tool='select';st.sel=null;setMore&&setMore(false);updateButtons();hint('Done. Tap it to edit, or pick another item.',1800)}changed();return o}
 function placeBox(type,cx,cy,wFt,hFt,form){const p=pxf();const o=newObj(type,{g:'box',form:form||'rect',cx,cy,w:wFt*p,h:hFt*p,rot:0,dimW:wFt,dimL:hFt});
  const d=SH().draw;o.cx=Math.max(d.x+o.w/2,Math.min(d.x+d.w-o.w/2,o.cx));o.cy=Math.max(d.y+o.h/2,Math.min(d.y+d.h-o.h/2,o.cy));if(o.w>d.w)o.cx=d.x+d.w/2;if(o.h>d.h)o.cy=d.y+d.h/2;
  if(st.snap&&form!=='ellipse'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapBox(o,A,16/st.scale,Sg);Object.assign(o,r.box,{w:o.w,h:o.h,cx:r.joins?r.box.cx:o.cx,cy:r.joins?r.box.cy:o.cy});}
@@ -390,18 +399,20 @@ async function tapPlace(p){const it=IT[st.item];
  if(it.stamp==='line'){const L=it.def[0]*pxf();addObj(newObj(it.k,{g:'pts',pts:[[p[0]-L/2,p[1]],[p[0]+L/2,p[1]]],closed:false}));return;}
  hint('Draw it with your finger, pencil or mouse.');}
 function finishStroke(pts){const it=IT[st.item]||IT.line,unit=1/st.scale;
- if(it.sym||it.k==='text'){const L=R.pathLen(pts);if(L<10*unit||it.k==='text'){const h=hitTest(pts[0],10*unit);if(h&&it.k!=='text'&&!it.sym){return selectObj(h)}return tapPlace(pts[0]);}
+ if(it.sym||it.k==='text'){const L=R.pathLen(pts);if(L<10*unit||it.k==='text'){const h=hitTest(pts[0],10*unit);if(h&&it.k!=='text'&&!it.sym){st.tool='select';updateButtons();return selectObj(h)}return tapPlace(pts[0]);}
    const a=pts[0],b=pts[pts.length-1];placeSym(it.k,[(a[0]+b[0])/2,(a[1]+b[1])/2],R.D(a,b),Math.atan2(b[1]-a[1],b[0]-a[0]));return;}
  const rec=R.recognize(pts,{unit,want:it.want||'auto'});
- if(rec.g==='tap'){const h=hitTest(rec.at||pts[0],12*unit);if(h)return selectObj(h);if(it.stamp)return tapPlace(rec.at||pts[0]);hint('That was a tap. Draw a longer stroke, or use Select to pick an item.');return;}
+ if(rec.g==='tap'){const h=hitTest(rec.at||pts[0],12*unit);if(h){st.tool='select';updateButtons();return selectObj(h);}if(it.stamp)return tapPlace(rec.at||pts[0]);hint('That was a tap. Draw a longer stroke, or use Select to pick an item.');return;}
+ /* a tiny scribble is not an item: ignore it and keep the tool ready */
+ {const bb=R.bbox(pts);if(Math.max(bb.w,bb.h)*st.scale<14){hint('Too small to draw. Drag a longer stroke.',1800);return;}}
  let o;
  if(rec.g==='box'){o=newObj(it.k,{g:'box',form:rec.form,cx:rec.cx,cy:rec.cy,w:rec.w,h:rec.h,rot:rec.rot||0});
    if(st.snap){const {A,Sg}=anchorsAndSegs(null);const r=R.snapBox(o,A,18*unit,Sg);o=Object.assign(o,r.box);if(r.joins)hint('Snapped flush',1200);}}
- else{o=newObj(it.k,{g:'pts',pts:rec.pts,closed:!!rec.closed});
-   if(st.snap&&it.k!=='free'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapPts({pts:o.pts,closed:o.closed},A,it.k==='dimension'?[]:Sg,(it.k==='dimension'?10:18)*unit);o.pts=r.shape.pts;if(r.joins||r.flush)hint(r.flush?'Snapped flush to the line':'Snapped to the corner',1200);}}
+ else{o=newObj(it.k,{g:'pts',pts:rec.pts,closed:!!rec.closed});if(rec.shape==='curve')o.curve=1;
+   if(st.snap&&it.k!=='free'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapPts({pts:o.pts,closed:o.closed},A,(it.k==='dimension'||o.curve)?[]:Sg,(it.k==='dimension'?10:18)*unit);o.pts=r.shape.pts;if(r.joins||r.flush)hint(r.flush?'Snapped flush to the line':'Snapped to the corner',1200);}}
  addObj(o);
- if(it.k==='dimension'){selectObj(o);setTimeout(()=>{const i=document.querySelector('[data-seg="0"]');if(i)i.focus()},60);hint('Type the length for this dimension',2200);}
- else if(it.k==='garage'||CONC_KEYS.includes(it.k))hint('Drawn. Tap Select, then the shape, to type its size.',2600);
+ if(it.k==='dimension')hint('Tap the dimension to type its length.',2200);
+ else if(it.k==='garage'||CONC_KEYS.includes(it.k))hint('Drawn. Tap it to type its size.',2400);
 }
 
 /* ---------- selection editing ---------- */
@@ -433,7 +444,7 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
    else if(o.form==='ellipse'&&Math.abs(o.w-o.h)<1)h+='<div class="field"><label>Diameter</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div>';
    else h+='<div class="row2"><div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div><div class="field"><label>Length</label><input id="pL" inputmode="decimal" value="'+(o.dimL!=null?fmtFt(o.dimL):'')+'" placeholder="type feet"></div></div>';
    if(o.form!=='symbol')h+='<div class="muted" style="margin:-2px 0 6px">Type feet and inches like 22 or 22\'6. Blank = no size on the sheet. A typed size prints and sets the math; it never changes how the shape is drawn. Drag the handles to resize.</div>';}
- if(o.g==='pts'&&o.type!=='free'){const n=o.pts.length,segs=o.closed?n:n-1;h+='<div class="field"><label>'+(segs>1?'Side lengths':'Length')+'</label><div class="row2">';
+ if(o.g==='pts'&&o.type!=='free'&&!o.curve){const n=o.pts.length,segs=o.closed?n:n-1;h+='<div class="field"><label>'+(segs>1?'Side lengths':'Length')+'</label><div class="row2">';
    for(let i=0;i<segs;i++){const typed=o.segDims&&o.segDims[i]!=null;h+='<input data-seg="'+i+'" inputmode="decimal" value="'+(typed?fmtFt(o.segDims[i]):'')+'" placeholder="'+(segs>1?'Side '+(i+1):'type feet')+'">';}
    h+='</div><div class="muted" style="margin-top:4px">Blank = no length on the sheet. A typed length prints.</div></div>';
    if(o.closed&&CONC_KEYS.includes(o.type))h+='<div class="field"><label>Square feet (optional — or type all 4 sides)</label><input id="pSF" inputmode="decimal" value="'+(o.sfTyped>0?o.sfTyped:'')+'" placeholder="type sq ft"></div>';}
@@ -506,9 +517,19 @@ function endPointer(e){if(!P.has(e.pointerId))return;P.delete(e.pointerId);if(!g
  if(gest.k==='pinch'){if(P.size===0){gest=null;renderAll()}return}
  const g=gest;gest=null;
  if(g.k==='pan'){renderAll();return}
- if(g.k==='stroke'){const l=$('live');if(l)l.setAttribute('d','');if(e.type==='pointercancel'&&g.pts.length<3)return;finishStroke(g.pts);return}
+ if(g.k==='stroke'){const l=$('live');if(l)l.setAttribute('d','');if(e.type==='pointercancel'&&g.pts.length<3)return;const was=st.sel;finishStroke(g.pts);if(st.sel&&st.sel!==was)keepSelVisible();return}
  if(g.k==='erase'){if(g.hit){S().history.push(g.pre);S().future=[];changed()}return}
- if(g.k==='drag'){if(g.moved){S().history.push(g.pre);S().future=[];changed()}else renderAll();}}
+ if(g.k==='drag'){if(g.moved){S().history.push(g.pre);S().future=[];changed()}else{renderAll();keepSelVisible()}}}
+/* after tapping an item, slide the view (no zoom) so the item and its handles are not hidden under the edit panel */
+function keepSelVisible(){const o=selObj(),pe=$('props');if(!o||!pe||!pe.classList.contains('show'))return;
+ const vr=vp.getBoundingClientRect(),pr=pe.getBoundingClientRect();if(!pr.width)return;
+ const b=o.g==='box'?R.bbox(boxCorners(o)):R.bbox(o.pts);const m=28;
+ const L=vr.left+st.tx+b.x0*st.scale-m,Rr=vr.left+st.tx+(b.x0+b.w)*st.scale+m,T=vr.top+st.ty+b.y0*st.scale-m,B=vr.top+st.ty+(b.y0+b.h)*st.scale+m;
+ const ix=Math.min(Rr,pr.right)-Math.max(L,pr.left),iy=Math.min(B,pr.bottom)-Math.max(T,pr.top);if(ix<=0||iy<=0)return;
+ let dx=0,dy=0;
+ if(pr.left>vr.left+vr.width*0.4){const free=pr.left-8;dx=Math.max(free-Rr,vr.left-L);if(dx>0)dx=0}
+ else{const free=pr.top-8;dy=Math.max(free-B,vr.top-T);if(dy>0)dy=0}
+ if(!dx&&!dy)return;st.tx+=dx;st.ty+=dy;applyView();renderAll()}
 vp.addEventListener('pointerup',endPointer);vp.addEventListener('pointercancel',endPointer);
 vp.addEventListener('wheel',e=>{e.preventDefault();const q=vpXY(e);if(e.ctrlKey||e.metaKey){zoomAt(Math.exp(-e.deltaY*0.01),q[0],q[1])}else{st.tx-=e.deltaX;st.ty-=e.deltaY;applyView()}},{passive:false});
 ['gesturestart','gesturechange','touchmove','touchstart','touchend'].forEach(t=>vp.addEventListener(t,e=>{if(e.target&&e.target.closest&&e.target.closest('.props,.morepanel'))return;e.preventDefault()},{passive:false}));
@@ -542,16 +563,22 @@ const QN={driveway:'Driveway',servicedoor:'Service Door',partydoor:'Party Door',
 const MORE_GROUPS=[['Doors & windows',['servicedoor','sdhalf','sdfrench','partydoor','ohdoor','window']],['Trees & plants',['tree','bush','hedge']],
  ['Concrete & paving',['garage','apron','driveway','approach','sidewalk','slab','patio']],['Buildings',['house','shed','existing','demo','housecorner']],
  ['Lines & boundaries',['propline','fence','gate','easement','street','alley','dimension','line','circle','free']],['Utilities',['pole','meter','ac']],['Labels',['text','north']]];
-function quickHTML(){const ok=itemsFor(st.sheet).map(i=>i.k);return QUICK.filter(k=>ok.includes(k)).map(k=>{const i=IT[k];return '<button type="button" class="chip q" data-item="'+k+'"><svg viewBox="0 0 26 20">'+(ICON[k]||'')+'</svg><span>'+E(QN[k]||i.n)+'</span></button>'}).join('')+'<button type="button" class="chip q more" id="moreBtn" aria-expanded="false" aria-controls="morePanel"><svg viewBox="0 0 26 20"><circle cx="6" cy="10" r="2.2" fill="#111"/><circle cx="13" cy="10" r="2.2" fill="#111"/><circle cx="20" cy="10" r="2.2" fill="#111"/></svg><span>More ▾</span></button>'}
+const SEL_ICON='<path d="M8 2 L8 17 L12 13 L15 19 L17.5 18 L14.5 12 L20 12 Z" fill="#111"/>';
+function railBtn(k,label,icon,attrs){return '<button type="button" '+attrs+' aria-label="'+E(label)+'"><svg viewBox="0 0 26 20">'+icon+'</svg><span>'+E(label)+'</span></button>'}
+function railHTML(){const ok=itemsFor(st.sheet).map(i=>i.k);let h=railBtn('select','Select',SEL_ICON,'data-tool="select" class="rsel"');
+ QUICK.filter(k=>ok.includes(k)).forEach(k=>{h+=railBtn(k,QN[k]||IT[k].n,ICON[k]||'','data-item="'+k+'"')});
+ h+='<button type="button" class="more" id="moreBtn" aria-expanded="false" aria-controls="morePanel"><svg viewBox="0 0 26 20"><circle cx="6" cy="10" r="2.2" fill="#111"/><circle cx="13" cy="10" r="2.2" fill="#111"/><circle cx="20" cy="10" r="2.2" fill="#111"/></svg><span>More ▾</span></button>';return h}
 function moreHTML(){const ok=itemsFor(st.sheet).map(i=>i.k);let h='<div class="mpHead"><b>More items</b><button type="button" id="moreClose" aria-label="Close">✕</button></div>';
- MORE_GROUPS.forEach(([g,ks])=>{const list=ks.filter(k=>ok.includes(k)&&IT[k]);if(!list.length)return;h+='<div class="mpG">'+E(g)+'</div><div class="mpGrid">'+list.map(k=>chipHTML(IT[k])).join('')+'</div>'});return h}
+ MORE_GROUPS.forEach(([g,ks])=>{const list=ks.filter(k=>ok.includes(k)&&IT[k]&&!QUICK.includes(k));if(!list.length)return;h+='<div class="mpG">'+E(g)+'</div><div class="mpGrid">'+list.map(k=>chipHTML(IT[k])).join('')+'</div>'});return h}
 function setMore(open){const p=$('morePanel'),b=$('moreBtn');if(!p)return;p.classList.toggle('show',!!open);if(b){b.setAttribute('aria-expanded',open?'true':'false');b.classList.toggle('open',!!open);const sp=b.querySelector('span');if(sp)sp.textContent=open?'Close ▴':'More ▾'}}
-function buildPalettes(){const pb=$('palBottom');pb.innerHTML=quickHTML();pb.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setItem(b.dataset.item);setMore(false)}));
+function buildPalettes(){const rl=$('rail');rl.innerHTML=railHTML();
+ rl.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setMore(false);if(st.tool==='draw'&&st.item===b.dataset.item){setTool('select');return}setItem(b.dataset.item)}));
+ rl.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{setMore(false);setTool(b.dataset.tool)}));
  $('moreBtn').addEventListener('click',()=>setMore(!$('morePanel').classList.contains('show')));
  const mp=$('morePanel');mp.innerHTML=moreHTML();mp.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setItem(b.dataset.item);setMore(false)}));$('moreClose').addEventListener('click',()=>setMore(false));
- ['palSide'].forEach(id=>{const el=$(id);el.innerHTML=itemsFor(st.sheet).map(chipHTML).join('');el.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setItem(b.dataset.item);if(id==='palSide')closeSide()}))})}
+ updateButtons();}
 window.__sketchMore=setMore;
-function updateButtons(){document.querySelectorAll('[data-item]').forEach(b=>b.classList.toggle('sel',st.tool==='draw'&&b.dataset.item===st.item));
+function updateButtons(){document.querySelectorAll('[data-item]').forEach(b=>b.classList.toggle('sel',st.tool==='draw'&&b.dataset.item===st.item));{const mb=$('moreBtn');if(mb)mb.classList.toggle('armed',st.tool==='draw'&&!QUICK.includes(st.item))}
  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===st.tool));
  const dt=$('drawTool');if(dt)dt.innerHTML='<span class="dtI">✏️</span> <span class="dtN">'+E((IT[st.item]||{}).n||'Draw')+'</span>';
  ['undoBtn','undoBtnN'].forEach(id=>$(id).disabled=!S().history.length);['redoBtn','redoBtnN'].forEach(id=>$(id).disabled=!S().future.length);const ft=$('fitToggle');if(ft)ft.textContent=st.view==='whole'?'Drawing area':'Whole sheet';}
@@ -705,7 +732,7 @@ function init(){buildPalettes();
  $('showConcreteBox').onchange=e=>{st.showConcrete=e.target.checked;persist();renderAll()};
  document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.key==='Delete'||e.key==='Backspace')&&st.sel){e.preventDefault();deleteSel()}else if(e.key==='Escape')selectObj(null)});
  let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{fitArea()},120)});
- afterLoad();setItem(st.item);
+ afterLoad();st.tool='select';st.sel=null;updateButtons();
  setTimeout(()=>{loadFromJob();defaultSalesFromLogin()},400);}
 window.__sketch={zoomOn:(x,y,k)=>{st.scale=k;st.tx=vp.clientWidth/2-x*k;st.ty=vp.clientHeight*0.28-y*k;st.view='zoom';applyView();renderAll()},flipSel,setMore:(v)=>window.__sketchMore(v),st,R,recognize:R.recognize,renderNow,renderCanvas,sketchPng,pngGetText,unb64,concreteRows,saveToJob,exportPdf,setItem,setTool,fitArea,fitWhole,applyPayload,payload,openJob,selectObj};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

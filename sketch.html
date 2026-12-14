@@ -117,6 +117,20 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
 }
 @media(max-width:420px){.topbar button{padding:6px 10px;font-size:14px}.topbar select{font-size:14px;max-width:132px}.toolrow{gap:4px;padding:5px 5px}.toolrow button{font-size:12px}.topbar .brand small{max-width:118px}}
 @media print{body{display:none}}
+
+/* left rail: Select + the basic items + More (2026-12-14) */
+.work{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:row}
+.rail{flex:0 0 auto;width:62px;display:flex;flex-direction:column;gap:4px;padding:4px;padding-left:max(4px,env(safe-area-inset-left));background:#fff;border-right:1px solid var(--line);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.rail button{flex:1 1 0;min-height:48px;max-height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 1px;font-size:10.5px;font-weight:800;line-height:1.05;border-radius:10px;text-align:center;white-space:normal;word-break:break-word}
+.rail button svg{width:24px;height:19px;flex:0 0 auto}
+.rail button.on,.rail button.sel{background:var(--navy);color:#fff;border-color:var(--navy)}
+.rail button.on svg *,.rail button.sel svg *{stroke:#fff;fill:#fff}
+/* plain finger/select mode is the resting state: nothing looks highlighted */
+.rail button.rsel.on{background:#fff;color:#0f274b;border-color:#cbd5e1}.rail button.rsel.on svg *{stroke:#0f274b;fill:#0f274b}
+.rail button.more{background:#f1f5f9;border-color:#94a3b8}
+.rail button.more.open,.rail button.more.armed{background:var(--navy);color:#fff}.rail button.more.open svg *,.rail button.more.armed svg *{fill:#fff}
+@media(min-width:1000px){.rail{width:86px;gap:6px;padding:6px}.rail button{font-size:12px;min-height:56px}.toolrow{display:none}}
+@media(max-height:500px) and (orientation:landscape){.work{order:1}.toolrow{order:3}.rail{width:58px}.rail button{min-height:44px;flex:0 0 auto;font-size:10px}}
 </style>
 </head>
 <body>
@@ -129,7 +143,6 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
   <button type="button" class="only-wide" onclick="goDrawingApp()">Drawing App</button>
   <button type="button" id="undoBtn" class="only-wide">↶<span class="only-wide">&nbsp;Undo</span></button>
   <button type="button" id="redoBtn" class="only-wide">↷<span class="only-wide">&nbsp;Redo</span></button>
-  <button type="button" class="only-wide" data-tool="select">Select</button>
   <button type="button" class="only-wide" data-tool="erase">Eraser</button>
   <button type="button" class="only-wide" data-tool="pan">✋ Move view</button>
   <button type="button" class="only-wide" id="fitBtnW">Fit</button>
@@ -151,11 +164,6 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
       <div id="jobBox" class="muted">No job picked. Pick one to fill the sheet and save to it.</div>
       <div class="row2" style="margin-top:8px"><button type="button" class="navy" id="pickJobBtn">Pick job</button><button type="button" id="saveBtn2" class="green">Save to job</button></div>
       <div id="saveStatus" class="status"></div>
-    </div>
-    <div class="section only-wide-block">
-      <h3>Draw an item</h3>
-      <div class="muted" style="margin-bottom:6px">Tap an item, then draw it. Lines straighten, shapes square up and ends join.</div>
-      <div class="palgrid" id="palSide"></div>
     </div>
     <div class="section">
       <h3>Concrete</h3>
@@ -184,28 +192,28 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
     </div>
   </aside>
   <div class="stage">
+    <div class="work">
+    <nav class="rail" id="rail" aria-label="Basic items"></nav>
     <div class="viewport" id="viewport">
       <div class="paper" id="paper"><img id="tpl" alt=""><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div class="hint" id="hint"></div>
       <div class="props" id="props"></div>
       <div class="morepanel" id="morePanel" role="dialog" aria-label="More items"></div>
     </div>
+    </div>
     <div class="toolrow" id="toolrow">
-      <button type="button" data-tool="draw" id="drawTool">✏️ Draw</button>
-      <button type="button" data-tool="select">Select</button>
       <button type="button" data-tool="erase">Eraser</button>
       <button type="button" class="only-narrow" id="undoBtnN" aria-label="Undo">↶ Undo</button>
       <button type="button" class="only-narrow" id="redoBtnN" aria-label="Redo">↷ Redo</button>
       <button type="button" class="only-narrow" data-tool="pan">✋ View</button>
       <button type="button" id="fitToggle">Whole sheet</button>
     </div>
-    <div class="palette" id="palBottom"></div>
   </div>
 </div>
 <div class="modalbg" id="modalbg"><div class="modal" id="modal"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="sketch-assets/sketch-templates.js?v=20261214g"></script>
-<script src="sketch-recognize.js?v=20261214g"></script>
-<script src="sketch-app.js?v=20261214g"></script>
+<script src="sketch-assets/sketch-templates.js?v=20261214j"></script>
+<script src="sketch-recognize.js?v=20261214j"></script>
+<script src="sketch-app.js?v=20261214j"></script>
 </body>
 </html>

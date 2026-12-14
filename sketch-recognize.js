@@ -27,7 +27,7 @@ function snapAngle(a,tolHV,tol45){const q=[0,90,180,-90,-180];for(const d of q){
 function orientOf(a,b){const t=ang(a,b);if(Math.abs(Math.sin(t))<1e-6)return'h';if(Math.abs(Math.cos(t))<1e-6)return'v';return null}
 /* straighten each segment in place: sequential, keeps segment length along the snapped direction */
 function straighten(v,closed,o){
-  const tolHV=o.tolHV==null?10:o.tolHV,tol45=o.tol45==null?6:o.tol45;
+  const tolHV=o.tolHV==null?7:o.tolHV,tol45=o.tol45==null?5:o.tol45;
   const p=v.map(q=>q.slice()),n=p.length;
   const segs=closed?n:n-1;
   for(let i=0;i<segs;i++){const a=p[i],b=p[(i+1)%n];if(closed&&i===segs-1)break;
@@ -64,8 +64,9 @@ function recognize(raw,o){
   if(L<8*u||Math.max(bb0.w,bb0.h)<6*u)return{g:'tap',at:p[0]};
   if(want==='free')return{g:'pts',pts:smooth(resample(p,2*u),2),closed:false,shape:'free'};
   const rp=smooth(resample(p,Math.max(1.5*u,L/220)),2);
+  const Ls=pathLen(rp); /* length after smoothing: jitter must not make a stroke look longer */
   const gap=D(rp[0],rp[rp.length-1]);
-  const closed=gap<Math.max(14*u,0.16*L)&&L>40*u&&Math.max(bb0.w,bb0.h)>12*u;
+  const closed=gap<Math.max(14*u,0.16*Ls)&&L>40*u&&Math.max(bb0.w,bb0.h)>12*u;
   const bb=bbox(rp),diag=Math.hypot(bb.w,bb.h);
   if(want==='seg')return{g:'pts',pts:straightLine(rp,rp[0],rp[rp.length-1],o),closed:false,shape:'line'};
   if(want==='circle'||want==='ellipse'){
@@ -80,17 +81,29 @@ function recognize(raw,o){
       if(Math.min(b.w,b.h)<6*u){/* a flat drag: treat as diagonal */const bx=bbox([rp[0],rp[rp.length-1]]);return{g:'box',form:'rect',cx:bx.x0+bx.w/2,cy:bx.y0+bx.h/2,w:Math.max(bx.w,4*u),h:Math.max(bx.h,4*u),rot:0,shape:'rect'}}
       return{g:'box',form:'rect',cx:b.cx,cy:b.cy,w:b.w,h:b.h,rot:sa,shape:'rect'};
     }
-    let v=rdp(rp,Math.max(5*u,0.035*diag));
-    v=cleanVerts(v,false,Math.max(6*u,0.07*L),13*DEG);
-    if(v.length===2)return{g:'pts',pts:straightLine(rp,v[0],v[1],o),closed:false,shape:'line'};
-    v=straighten(v,false,o);
-    return{g:'pts',pts:v,closed:false,shape:'polyline'};
+    /* shaky fingers: straight unless the direction clearly changes by more than 30 degrees */
+    const rq=smooth(resample(rp,Math.max(2*u,Ls/150)),3);rq[0]=rp[0].slice();rq[rq.length-1]=rp[rp.length-1].slice();
+    const lineOut=()=>({g:'pts',pts:straightLine(rq,rq[0],rq[rq.length-1],o),closed:false,shape:'line'});
+    /* wobble only: every point stays close to one straight line */
+    {const f=lineFit(rq,rq[0],rq[rq.length-1]);const d=[Math.cos(f.a),Math.sin(f.a)];let m=0;for(const q of rq){const r=Math.abs((q[0]-f.c[0])*d[1]-(q[1]-f.c[1])*d[0]);if(r>m)m=r}if(m<Math.max(7*u,0.05*Ls))return lineOut();}
+    const v=openCorners(rq,u,Ls);
+    const curveOut=()=>({g:'pts',pts:smooth(resample(rq,Math.max(3*u,Ls/60)),2),closed:false,shape:'curve'});
+    const fitTol=Math.max(4*u,0.018*Ls);
+    if(v.length>2){if(polyDev(rq,v)>2*fitTol&&curveLike(rq))return curveOut();return{g:'pts',pts:straighten(v,false,o),closed:false,shape:'polyline'};}
+    /* no sharp corner: one kink of 30 degrees or less stays straight; only a smooth bulge is a curve */
+    const two=bestTwoLines(rq);
+    if(two.err<fitTol){const A=rq.slice(0,two.i+1),B=rq.slice(two.i);const fa=lineFit(A,A[0],A[A.length-1]),fb=lineFit(B,B[0],B[B.length-1]);
+      let t=Math.abs(fb.a-fa.a)%Math.PI;if(t>Math.PI/2)t=Math.PI-t;
+      if(t>BEND){const v2=openCornersFrom(rq,[two.i],Ls);if(v2.length>2)return{g:'pts',pts:straighten(v2,false,o),closed:false,shape:'polyline'}}
+      return lineOut();}
+    if(curveLike(rq))return curveOut();
+    return lineOut();
   }
   /* closed stroke */
   const cl=rp.slice();if(D(cl[0],cl[cl.length-1])>0)cl.push(cl[0].slice());
   const e=ellipseFit(rp);
   let v=rdp(cl,Math.max(5*u,0.06*Math.min(Math.max(bb.w,bb.h),diag)));v=v.slice(0,-1);
-  v=cleanVerts(v,true,0.06*L,20*DEG);
+  v=cleanVerts(v,true,0.06*L,30*DEG);
   const a0=longestEdgeAngle(v,true),sa=snapAxis(a0);
   const rb=orientedBox(rp,sa);const rE=rectErr(rp,rb);
   const pE=v.length>=3?polyErr(rp,v):9;
@@ -111,8 +124,41 @@ function recognize(raw,o){
   if(kind==='rect')return{g:'box',form:'rect',cx:rb.cx,cy:rb.cy,w:rb.w,h:rb.h,rot:sa,shape:'rect'};
   const s=straighten(v,true,o);return{g:'pts',pts:s,closed:true,shape:'polygon'};
 }
+const BEND=31.5*DEG; /* 'anything past 30 degrees is bent' (1.5 degrees allowed for finger noise) */
+function fitDir(pts){const f=lineFit(pts,pts[0],pts[pts.length-1]);return f.a}
+function turnAt(rp,i,k){return Math.abs(normA(fitDir(rp.slice(i,i+k+1))-fitDir(rp.slice(i-k,i+1))))}
+/* corners of an open stroke: only where the smoothed direction turns by more than 30 degrees */
+function openCorners(rp,u,L){const n=rp.length;if(n<5)return[rp[0],rp[n-1]];const sp=pathLen(rp)/(n-1);
+  const k=Math.max(3,Math.ceil(Math.max(25*u,0.12*L)/sp));
+  const turn=new Array(n).fill(0);for(let i=k;i<=n-1-k;i++)turn[i]=turnAt(rp,i,k);
+  let cs=[];const used=new Array(n).fill(false);
+  for(;;){let bi=-1,bt=BEND;for(let i=k;i<=n-1-k;i++)if(!used[i]&&turn[i]>bt){bt=turn[i];bi=i}if(bi<0)break;cs.push(bi);for(let j=Math.max(0,bi-k);j<=Math.min(n-1,bi+k);j++)used[j]=true}
+  cs.sort((a,b)=>a-b);
+  /* little hooks at the start or end are not bends: drop them */
+  const arcLen=(i0,i1)=>{let s=0;for(let i=i0+1;i<=i1;i++)s+=D(rp[i-1],rp[i]);return s};const hook=Math.min(Math.max(0.1*L,25*u),40*u);
+  let i0=0,i1=n-1;if(cs.length&&arcLen(0,cs[0])<hook){i0=cs.shift()}if(cs.length&&arcLen(cs[cs.length-1],n-1)<hook){i1=cs.pop()}
+  if(i0>0||i1<n-1){const off=i0;rp=rp.slice(i0,i1+1);cs=cs.map(c=>c-off);return openCornersFrom(rp,cs,L)}
+  return openCornersFrom(rp,cs,L)}
+function openCornersFrom(rp,cs,L){const n=rp.length;
+  /* fit a straight line to each piece; drop a corner whose two lines meet at 30 degrees or less */
+  for(let guard=0;guard<10;guard++){const cut=[0].concat(cs,[n-1]);const lines=[];for(let i=0;i<cut.length-1;i++){const seg=rp.slice(cut[i],cut[i+1]+1);lines.push(lineFit(seg,seg[0],seg[seg.length-1]))}
+    let drop=-1,dmin=1e9;for(let i=0;i<cs.length;i++){const t=Math.abs(normA(lines[i+1].a-lines[i].a));if(t<=BEND&&t<dmin){dmin=t;drop=i}}
+    if(drop>=0){cs.splice(drop,1);continue}
+    if(!cs.length)return[rp[0],rp[n-1]];
+    const dir=f=>[Math.cos(f.a),Math.sin(f.a)];const proj=(p,f)=>{const d=dir(f);const t=(p[0]-f.c[0])*d[0]+(p[1]-f.c[1])*d[1];return[f.c[0]+t*d[0],f.c[1]+t*d[1]]};
+    const out=[proj(rp[0],lines[0])];
+    for(let i=0;i<cs.length;i++){const A=lines[i],B=lines[i+1],da=dir(A),db=dir(B);const den=da[0]*db[1]-da[1]*db[0];let q;
+      if(Math.abs(den)<1e-6)q=rp[cs[i]].slice();else{const t=((B.c[0]-A.c[0])*db[1]-(B.c[1]-A.c[1])*db[0])/den;q=[A.c[0]+t*da[0],A.c[1]+t*da[1]];if(D(q,rp[cs[i]])>0.25*L)q=rp[cs[i]].slice()}
+      out.push(q)}
+    out.push(proj(rp[n-1],lines[lines.length-1]));return out}
+  return[rp[0],rp[n-1]]}
+function polyDev(pts,v){let m=0;for(const q of pts){let b=1e9;for(let i=0;i<v.length-1;i++){const a=v[i],c=v[i+1],dx=c[0]-a[0],dy=c[1]-a[1],L2=dx*dx+dy*dy||1;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy);if(d<b)b=d}if(b>m)m=b}return m}
+function maxDevLine(pts){if(pts.length<3)return 0;const f=lineFit(pts,pts[0],pts[pts.length-1]);const d=[Math.cos(f.a),Math.sin(f.a)];let m=0;for(const q of pts){const r=Math.abs((q[0]-f.c[0])*d[1]-(q[1]-f.c[1])*d[0]);if(r>m)m=r}return m}
+function bestTwoLines(rq){const n=rq.length;let best={err:1e9,i:-1};const st=Math.max(1,Math.floor(n/40));for(let i=Math.floor(n*0.15);i<=Math.ceil(n*0.85);i+=st){const e=Math.max(maxDevLine(rq.slice(0,i+1)),maxDevLine(rq.slice(i)));if(e<best.err)best={err:e,i}}return best}
+/* an obvious arc: bulges more than 15% of its chord and has no sharp corner */
+function curveLike(rp){const a=rp[0],b=rp[rp.length-1],c=D(a,b);if(c<1)return false;let m=0;for(const q of rp){const r=segDist(q,a,b).d;if(r>m)m=r}return m/c>0.15}
 /* one straight line: best-fit through every point, then square it up around its middle */
-function straightLine(rp,a0,b0,o){const f=lineFit(rp,a0,b0);const s=snapAngle(f.a,o.tolHV==null?10:o.tolHV,o.tol45==null?6:o.tol45);const a=s==null?f.a:s;
+function straightLine(rp,a0,b0,o){const f=lineFit(rp,a0,b0);const s=snapAngle(f.a,o.tolHV==null?7:o.tolHV,o.tol45==null?5:o.tol45);const a=s==null?f.a:s;
   const h=f.len/2,c=f.c;const p0=[c[0]-h*Math.cos(a),c[1]-h*Math.sin(a)],p1=[c[0]+h*Math.cos(a),c[1]+h*Math.sin(a)];
   if(s!=null&&Math.abs(Math.sin(a))<1e-9){p0[1]=p1[1]=c[1]}if(s!=null&&Math.abs(Math.cos(a))<1e-9){p0[0]=p1[0]=c[0]}return[p0,p1]}
 function lineFit(p,a,b){let cx=0,cy=0;for(const q of p){cx+=q[0];cy+=q[1]}cx/=p.length;cy/=p.length;let sxx=0,syy=0,sxy=0;for(const q of p){const x=q[0]-cx,y=q[1]-cy;sxx+=x*x;syy+=y*y;sxy+=x*y}let t=0.5*Math.atan2(2*sxy,sxx-syy);const d=[Math.cos(t),Math.sin(t)];if((b[0]-a[0])*d[0]+(b[1]-a[1])*d[1]<0)t=normA(t+Math.PI);const k=[Math.cos(t),Math.sin(t)];const ta=(a[0]-cx)*k[0]+(a[1]-cy)*k[1],tb=(b[0]-cx)*k[0]+(b[1]-cy)*k[1];const m=(ta+tb)/2;return{a:t,len:tb-ta,c:[cx+m*k[0],cy+m*k[1]]}}

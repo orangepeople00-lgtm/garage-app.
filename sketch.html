@@ -56,6 +56,9 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
 .side .palgrid .chip{min-width:0;width:100%}
 .props{position:absolute;z-index:20;background:#fff;border:2px solid var(--navy);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;overflow:auto;-webkit-overflow-scrolling:touch;display:none}
 .props.show{display:block}
+.gridfab{position:absolute;left:8px;bottom:8px;z-index:14;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #94a3b8;background:rgba(255,255,255,.95);font-weight:800;font-size:13px;color:#0f274b;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.gridfab.off{background:#0f274b;color:#fff;border-color:#0f274b}
+.props.show~.gridfab{display:none}
 .props h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .props .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .props .btns button{flex:1 1 auto;font-weight:700}
@@ -162,7 +165,7 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
       <div class="muted" id="scaleNote"></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="gridChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Show grid (not printed)</label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="snapChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Join ends and corners</label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="lenChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Show lengths on lines</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="lenChk" style="width:20px;height:20px;min-height:0;margin:0"> Show measured lengths on lines (off = only lengths you type)</label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="fingerPanChk" style="width:20px;height:20px;min-height:0;margin:0"> Apple Pencil draws, finger moves the view</label>
     </div>
     <div class="section">
@@ -177,6 +180,7 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
       <div class="paper" id="paper"><img id="tpl" alt=""><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
       <div class="hint" id="hint"></div>
       <div class="props" id="props"></div>
+      <button type="button" class="gridfab" id="gridFab" aria-label="Grid on or off">Grid: On</button>
     </div>
     <div class="toolrow" id="toolrow">
       <button type="button" data-tool="draw" id="drawTool">✏️ Draw</button>
@@ -192,8 +196,8 @@ label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
 </div>
 <div class="modalbg" id="modalbg"><div class="modal" id="modal"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="sketch-assets/sketch-templates.js?v=20261214c"></script>
-<script src="sketch-recognize.js?v=20261214c"></script>
-<script src="sketch-app.js?v=20261214c"></script>
+<script src="sketch-assets/sketch-templates.js?v=20261214d"></script>
+<script src="sketch-recognize.js?v=20261214d"></script>
+<script src="sketch-app.js?v=20261214d"></script>
 </body>
 </html>

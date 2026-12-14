@@ -123,30 +123,58 @@ function snapAxis(a){a=normA(a);while(a>Math.PI/4)a-=Math.PI/2;while(a<=-Math.PI
 /* ---- snapping to existing geometry ---- anchors:[[x,y]], segs:[[a,b]] ---- */
 function nearestAnchor(p,anchors,tol){let best=null,bd=tol;for(const a of anchors){const d=D(p,a);if(d<=bd){bd=d;best=a}}return best}
 function nearestOnSeg(p,segs,tol){let best=null,bd=tol;for(const s of segs){const r=segDist(p,s[0],s[1]);if(r.d<=bd){bd=r.d;best=r.pt}}return best}
+/* line through a,b: project p onto it */
+function projLine(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;const t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2;return[a[0]+t*dx,a[1]+t*dy,t]}
+function lineDist(p,a,b){const q=projLine(p,a,b);return D(p,q)}
+function angDiff(a,b){let d=Math.abs(normA(a)-normA(b))%Math.PI;return Math.min(d,Math.PI-d)}
+/* flush: a new segment lying close and parallel to an existing line is moved onto that line */
+function flushSeg(a,b,segs,tol){let best=null,bd=tol;const an=ang(a,b),La=D(a,b);if(La<tol)return null;
+  for(const s of segs){const Ls=D(s[0],s[1]);if(Ls<tol)continue;if(angDiff(an,ang(s[0],s[1]))>10*DEG)continue;
+    const pa=projLine(a,s[0],s[1]),pb=projLine(b,s[0],s[1]);const da=D(a,pa),db=D(b,pb);if(Math.max(da,db)>tol)continue;
+    /* must overlap the existing segment (allowing a little past its ends) */
+    const ext=tol/Ls;const t0=Math.min(pa[2],pb[2]),t1=Math.max(pa[2],pb[2]);if(t1<-ext||t0>1+ext)continue;
+    const d=(da+db)/2;if(d<bd){bd=d;best=[[pa[0],pa[1]],[pb[0],pb[1]],s]}}
+  return best}
 function snapPts(shape,anchors,segs,tol){
   const p=shape.pts.map(q=>q.slice()),n=p.length;const ori=[];for(let i=0;i<n-1;i++)ori.push(orientOf(p[i],p[i+1]));
-  const fixed=new Array(n).fill(false);let joins=0;
+  const fixed=new Array(n).fill(false);let joins=0,flush=0;
+  /* 1) flush: segments next to an existing line move onto it */
+  const segN=shape.closed?n:n-1;const onLine=new Array(n).fill(null);
+  for(let i=0;i<segN;i++){const j=(i+1)%n;const r=flushSeg(p[i],p[j],segs,tol*1.25);if(r){p[i]=r[0];p[j]=r[1];onLine[i]=r[2];onLine[j]=r[2];flush++}}
+  /* 2) corners: ends (or every vertex of a closed shape) near a corner / end jump exactly onto it; else onto a line */
   const idx=shape.closed?p.map((_,i)=>i):[0,n-1];
-  for(const i of idx){const a=nearestAnchor(p[i],anchors,tol)||(shape.closed?null:nearestOnSeg(p[i],segs,tol));if(a){p[i]=a.slice();fixed[i]=true;joins++}}
+  for(const i of idx){let a=nearestAnchor(p[i],anchors,tol*1.5);
+    if(a&&onLine[i]&&lineDist(a,onLine[i][0],onLine[i][1])>2&&D(a,p[i])>tol*0.8)a=null;
+    if(!a){const s=onLine[i];a=nearestOnSeg(p[i],s?segs.filter(x=>x!==s):segs,tol);if(a&&s){/* where the two lines meet */const q=projLine(a,s[0],s[1]);a=[q[0],q[1]]}}
+    if(a){p[i]=a.slice(0,2);fixed[i]=true;joins++}else if(onLine[i])fixed[i]=true}
   if(!shape.closed&&n>=2){ /* keep horizontal / vertical segments true after an end moved */
     const prop=(from,to,o)=>{if(fixed[to])return;if(o==='h')p[to][1]=p[from][1];else if(o==='v')p[to][0]=p[from][0]};
     if(fixed[0])for(let i=0;i<n-1;i++){if(!ori[i])break;prop(i,i+1,ori[i]);if(i+1<n-1&&ori[i+1]===ori[i])continue;break}
     if(fixed[n-1])for(let i=n-2;i>=0;i--){if(!ori[i])break;prop(i+1,i,ori[i]);break}
   }
-  return{shape:Object.assign({},shape,{pts:p}),joins};
+  return{shape:Object.assign({},shape,{pts:p}),joins,flush};
 }
-function snapBox(b,anchors,tol){
+function snapBox(b,anchors,tol,segs){
   if(b.form!=='rect'&&b.form!=='symbol')return{box:b,joins:0};
-  const cs=boxCorners(b);
-  if(Math.abs(b.rot||0)>1e-6){let best=null,bd=tol,di=null;cs.forEach(c=>{const a=nearestAnchor(c,anchors,tol);if(a&&D(a,c)<bd){bd=D(a,c);best=[a[0]-c[0],a[1]-c[1]]}});if(best)return{box:Object.assign({},b,{cx:b.cx+best[0],cy:b.cy+best[1]}),joins:1};return{box:b,joins:0}}
+  const cs=boxCorners(b);segs=segs||[];
+  if(Math.abs(b.rot||0)>1e-6){let best=null,bd=tol*1.5;cs.forEach(c=>{const a=nearestAnchor(c,anchors,tol*1.5);if(a&&D(a,c)<bd){bd=D(a,c);best=[a[0]-c[0],a[1]-c[1]]}});if(best)return{box:Object.assign({},b,{cx:b.cx+best[0],cy:b.cy+best[1]}),joins:1};return{box:b,joins:0}}
   let x0=b.cx-b.w/2,x1=b.cx+b.w/2,y0=b.cy-b.h/2,y1=b.cy+b.h/2;const sn={};let joins=0;
-  const tryC=(x,y,kx,ky)=>{const a=nearestAnchor([x,y],anchors,tol);if(a){sn[kx]=sn[kx]==null?a[0]:sn[kx];sn[ky]=sn[ky]==null?a[1]:sn[ky];joins++}};
+  const sd={};const tryC=(x,y,kx,ky)=>{const a=nearestAnchor([x,y],anchors,tol*1.3);if(a){const d=D(a,[x,y]);if(sn[kx]==null||d<sd[kx]){sn[kx]=a[0];sd[kx]=d}if(sn[ky]==null||d<sd[ky]){sn[ky]=a[1];sd[ky]=d}joins++}};
   tryC(x0,y0,'x0','y0');tryC(x1,y0,'x1','y0');tryC(x1,y1,'x1','y1');tryC(x0,y1,'x0','y1');
-  /* an edge lying along an existing line: align it (apron against garage, slab against house) */
+  /* edges lying along an existing straight line become flush with it (apron against garage, slab against house) */
+  const H=segs.filter(s=>Math.abs(s[0][1]-s[1][1])<1.5),V=segs.filter(s=>Math.abs(s[0][0]-s[1][0])<1.5);
+  const ov=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0)>-tol;
+  const edge=(k,val,list,isY)=>{if(sn[k]!=null)return;let best=null,bd=tol*1.25;for(const s of list){const c=isY?s[0][1]:s[0][0];const r0=isY?Math.min(s[0][0],s[1][0]):Math.min(s[0][1],s[1][1]),r1=isY?Math.max(s[0][0],s[1][0]):Math.max(s[0][1],s[1][1]);
+      if(!(isY?ov(x0,x1,r0,r1):ov(y0,y1,r0,r1)))continue;const d=Math.abs(c-val);if(d<bd){bd=d;best=c}}if(best!=null){sn[k]=best;sd[k]=bd;joins++}};
+  edge('x0',x0,V,false);edge('x1',x1,V,false);edge('y0',y0,H,true);edge('y1',y1,H,true);
   if(!joins)return{box:b,joins:0};
+  /* never let both opposite edges grab points that squash or stretch the shape: keep the closer one */
+  const keep=(k0,k1,size)=>{if(sn[k0]!=null&&sn[k1]!=null){const ns=sn[k1]-sn[k0];if(ns<size*0.7||ns>size*1.4){if((sd[k0]==null?0:sd[k0])<=(sd[k1]==null?0:sd[k1]))delete sn[k1];else delete sn[k0]}}};
+  keep('x0','x1',x1-x0);keep('y0','y1',y1-y0);
   if(sn.x0!=null&&sn.x1==null){const d=sn.x0-x0;x0+=d;x1+=d}else if(sn.x1!=null&&sn.x0==null){const d=sn.x1-x1;x0+=d;x1+=d}else if(sn.x0!=null){x0=sn.x0;x1=sn.x1}
   if(sn.y0!=null&&sn.y1==null){const d=sn.y0-y0;y0+=d;y1+=d}else if(sn.y1!=null&&sn.y0==null){const d=sn.y1-y1;y0+=d;y1+=d}else if(sn.y0!=null){y0=sn.y0;y1=sn.y1}
-  return{box:Object.assign({},b,{cx:(x0+x1)/2,cy:(y0+y1)/2,w:Math.max(1,x1-x0),h:Math.max(1,y1-y0)}),joins};
+  if(x1-x0<2||y1-y0<2)return{box:b,joins:0};
+  return{box:Object.assign({},b,{cx:(x0+x1)/2,cy:(y0+y1)/2,w:x1-x0,h:y1-y0}),joins};
 }
 const api={recognize,snapPts,snapBox,boxCorners,polyArea,pathLen,segDist,rot,bbox,rdp,straighten,ellipseFit,D};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SketchRec=api;

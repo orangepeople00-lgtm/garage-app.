@@ -56,9 +56,9 @@ const ITEMS=[
  {k:'circle',n:'Circle',want:'ellipse',lab:''},
  {k:'line',n:'Line / Shape',want:'auto',lab:''},
  {k:'dimension',n:'Dimension',want:'seg',lab:''},
- {k:'ohdoor',n:'Overhead Door',sym:1,lab:'OH DOOR',def:[16,0.7]},
+ {k:'ohdoor',n:'Overhead Door',sym:1,lab:'OH DOOR',def:[16,0.7],door:[16,7]},
  {k:'servicedoor',n:'Service Door',sym:1,lab:'SERVICE DOOR',def:[3,3]},
- {k:'partydoor',n:'Party Door',sym:1,lab:'PARTY DOOR',def:[3,3]},
+ {k:'partydoor',n:'Party Door',sym:1,lab:'PARTY DOOR',def:[9,0.6],door:[9,7]},
  {k:'window',n:'Window',sym:1,lab:'WINDOW',def:[3,0.6]},
  {k:'pole',n:'Power Pole',sym:1,lab:'POLE',def:[1.5,1.5]},
  {k:'housecorner',n:'House Corner',sym:1,lab:'HOUSE',def:[12,12]},
@@ -88,7 +88,7 @@ const ICON={
  dimension:'<line x1="3" y1="10" x2="23" y2="10" stroke="#111" stroke-width="1.4"/><path d="M3 6v8M23 6v8" stroke="#111" stroke-width="1.4"/>',
  ohdoor:'<rect x="3" y="12" width="20" height="4" fill="#111"/><line x1="3" y1="4" x2="3" y2="16" stroke="#111"/><line x1="23" y1="4" x2="23" y2="16" stroke="#111"/>',
  servicedoor:'<line x1="6" y1="17" x2="6" y2="4" stroke="#111" stroke-width="2"/><path d="M6 4 A13 13 0 0 1 19 17" fill="none" stroke="#111" stroke-width="1.2"/><line x1="2" y1="17" x2="24" y2="17" stroke="#111"/>',
- partydoor:'<line x1="6" y1="17" x2="6" y2="4" stroke="#7c3aed" stroke-width="2"/><path d="M6 4 A13 13 0 0 1 19 17" fill="none" stroke="#7c3aed" stroke-width="1.2"/><line x1="2" y1="17" x2="24" y2="17" stroke="#111"/>',
+ partydoor:'<rect x="7" y="12" width="12" height="3" fill="#111"/><line x1="7" y1="7" x2="7" y2="15" stroke="#111"/><line x1="19" y1="7" x2="19" y2="15" stroke="#111"/>',
  window:'<rect x="4" y="8" width="18" height="5" fill="#fff" stroke="#111" stroke-width="1.6"/><line x1="4" y1="10.5" x2="22" y2="10.5" stroke="#111"/>',
  pole:'<circle cx="13" cy="10" r="6" fill="none" stroke="#111" stroke-width="1.8"/><path d="M9 6l8 8M17 6l-8 8" stroke="#111" stroke-width="1.4"/>',
  housecorner:'<path d="M5 18 L5 4 L22 4" fill="none" stroke="#111" stroke-width="3"/>',
@@ -103,7 +103,7 @@ const ICON={
 /* ---------- state ---------- */
 const st={sheet:'concrete',item:'garage',tool:'draw',scale:.5,tx:0,ty:0,sel:null,
   sheets:{concrete:{objects:[],history:[],future:[],pxf:12},obstruction:{objects:[],history:[],future:[],pxf:12},siteplan:{objects:[],history:[],future:[],pxf:6},blank:{objects:[],history:[],future:[],pxf:12}},
-  fields:{},checks:{},showConcrete:true,grid:true,snap:true,lens:true,fingerPan:false};
+  fields:{},checks:{},showConcrete:true,grid:true,snap:true,lens:false,fingerPan:false};
 let jobId=new URLSearchParams(location.search).get('jobId')||'';
 const S=()=>st.sheets[st.sheet];
 const SH=()=>SHEETS[st.sheet];
@@ -131,9 +131,10 @@ function defaultThk(o){const it=IT[o.type];if(!it||!it.conc)return null;const ck
 function objDims(o){const p=pxf();
  if(o.g==='box'){const w=o.dimW!=null?o.dimW:o.w/p,h=o.dimL!=null?o.dimL:o.h/p;return{w,h,typed:o.dimW!=null&&o.dimL!=null}}
  return null;}
-function objArea(o){const p=pxf();
- if(o.g==='box'){const d=objDims(o);const a=o.form==='ellipse'?Math.PI/4*d.w*d.h:d.w*d.h;return{sf:a,typed:d.typed}}
- if(o.g==='pts'&&o.closed){return{sf:R.polyArea(o.pts)/(p*p),typed:false}}
+/* square feet only from what the user typed (no automatic measuring) */
+function objArea(o){if(o.sfTyped>0)return{sf:o.sfTyped,typed:true};
+ if(o.g==='box'){if(o.dimW==null||o.dimL==null)return null;const a=o.form==='ellipse'?Math.PI/4*o.dimW*o.dimL:o.dimW*o.dimL;return{sf:a,typed:true}}
+ if(o.g==='pts'&&o.closed&&o.pts.length===4&&o.segDims&&[0,1,2,3].every(i=>o.segDims[i]>0)){const s=o.segDims;return{sf:(s[0]+s[2])/2*((s[1]+s[3])/2),typed:true}}
  return null;}
 function concreteRows(){const out=[];(S().objects||[]).forEach(o=>{if(!CONC_KEYS.includes(o.type))return;const a=objArea(o);if(!a)return;
   const t=o.thk!=null&&o.thk>0?{v:o.thk,src:'entered'}:defaultThk(o);const sf=a.sf;const cy=t?sf*(t.v/12)/27:null;
@@ -221,7 +222,7 @@ function styleOf(o){const t=o.type;
  return{st:'#111',sw:2.4,fill:'none'};}
 function ptsPath(p,closed){return 'M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')+(closed?' Z':'')}
 function segLen(o,i){const p=o.pts,a=p[i],b=p[(i+1)%p.length];const typed=o.segDims&&o.segDims[i];return typed!=null?typed:R.D(a,b)/pxf()}
-function lineLabels(o){let s='';const p=o.pts,n=p.length,segs=o.closed?n:n-1;const showLen=(st.lens&&['propline','fence','line','dimension','easement'].includes(o.type))||o.type==='dimension'||(o.segDims&&o.segDims.some(v=>v!=null));
+function lineLabels(o){let s='';const p=o.pts,n=p.length,segs=o.closed?n:n-1;const showLen=(st.lens&&['propline','fence','line','dimension','easement'].includes(o.type))||(o.segDims&&o.segDims.some(v=>v!=null));
  let longest=0,li=0;for(let i=0;i<segs;i++){const L=R.D(p[i],p[(i+1)%n]);if(L>longest){longest=L;li=i}}
  for(let i=0;i<segs;i++){const a=p[i],b=p[(i+1)%n],L=R.D(a,b);if(L<26)continue;let an=Math.atan2(b[1]-a[1],b[0]-a[0])/DEG;if(an>90)an-=180;if(an<-90)an+=180;
    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,nx=Math.sin(an*DEG),ny=-Math.cos(an*DEG);const off=o.type==='dimension'?-6:-7;
@@ -229,9 +230,9 @@ function lineLabels(o){let s='';const p=o.pts,n=p.length,segs=o.closed?n:n-1;con
    const typed=o.segDims&&o.segDims[i]!=null;if(showLen||typed)parts.push(fmtFt(segLen(o,i)));
    if(parts.length)s+=txt(mx-nx*off,my-ny*off,parts.join('  '),{fs:o.type==='dimension'?14:13,rot:an});}
  return s;}
-function symSVG(o){const w=o.w,h=o.h,t=o.type;let s='';const ft=fmtFt(objDims(o).w);
- if(t==='ohdoor'){s+='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="#111"/>';}
- else if(t==='servicedoor'||t==='partydoor'){const c=t==='partydoor'?'#6d28d9':'#111';s+='<line x1="'+(-w/2)+'" y1="'+(h/2)+'" x2="'+(w/2)+'" y2="'+(h/2)+'" stroke="#fff" stroke-width="5"/>';
+function symSVG(o){const w=o.w,t=o.type;let h=o.h;let s='';
+ if(t==='ohdoor'||t==='partydoor'){h=Math.min(h,(t==='ohdoor'?0.9:0.75)*pxf()+2);s+='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="#111"/><line x1="'+(-w/2)+'" y1="'+(-h/2-6)+'" x2="'+(-w/2)+'" y2="'+(h/2)+'" stroke="#111" stroke-width="1.5"/><line x1="'+(w/2)+'" y1="'+(-h/2-6)+'" x2="'+(w/2)+'" y2="'+(h/2)+'" stroke="#111" stroke-width="1.5"/>';}
+ else if(t==='servicedoor'){const c='#111';s+='<line x1="'+(-w/2)+'" y1="'+(h/2)+'" x2="'+(w/2)+'" y2="'+(h/2)+'" stroke="#fff" stroke-width="5"/>';
    s+='<line x1="'+(-w/2)+'" y1="'+(h/2)+'" x2="'+(-w/2)+'" y2="'+(-h/2)+'" stroke="'+c+'" stroke-width="2.4"/><path d="M'+(-w/2)+' '+(-h/2)+' A'+w+' '+h+' 0 0 1 '+(w/2)+' '+(h/2)+'" fill="none" stroke="'+c+'" stroke-width="1.3" stroke-dasharray="4 3"/>';
    s+='<line x1="'+(-w/2-3)+'" y1="'+(h/2-5)+'" x2="'+(-w/2-3)+'" y2="'+(h/2+5)+'" stroke="'+c+'" stroke-width="2"/><line x1="'+(w/2+3)+'" y1="'+(h/2-5)+'" x2="'+(w/2+3)+'" y2="'+(h/2+5)+'" stroke="'+c+'" stroke-width="2"/>';
    }
@@ -241,14 +242,15 @@ function symSVG(o){const w=o.w,h=o.h,t=o.type;let s='';const ft=fmtFt(objDims(o)
  else if(t==='housecorner'){s+='<path d="M'+(-w/2)+' '+(h/2)+' L'+(-w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2)+'" fill="none" stroke="#111" stroke-width="3.5" stroke-linejoin="miter"/>';
    s+='<path d="M'+(-w/2)+' '+(h/2)+' L'+(-w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2-14)+' L'+(-w/2-14)+' '+(-h/2-14)+' L'+(-w/2-14)+' '+(h/2)+'Z" fill="url(#hHouse)" stroke="none"/>';}
  return s;}
-function symLabel(o){const w=o.w,h=o.h,t=o.type,ft=fmtFt(objDims(o).w);let lx=0,ly=0,txt0='',fs=12,fill='#111';
- if(t==='ohdoor'){ly=-h/2-16;txt0=ft+' '+(o.label||'OH DOOR');fs=13}
- else if(t==='servicedoor'||t==='partydoor'){ly=0;lx=0;txt0=(o.label||IT[t].lab);fs=11;fill=t==='partydoor'?'#6d28d9':'#111'}
+function doorSize(o){const d=o.door||(IT[o.type]||{}).door;if(!d)return '';const f=v=>{const i=Math.round(v*12);return i%12?Math.floor(i/12)+"'"+(i%12)+'"':String(i/12)};return f(d[0])+'x'+f(d[1])}
+function symLabel(o){const w=o.w,h=Math.min(o.h,pxf()),t=o.type;let lx=0,ly=0,txt0='',fs=12,fill='#111';
+ if(t==='ohdoor'||t==='partydoor'){ly=-h/2-16;txt0=doorSize(o)+' '+(o.label||IT[t].lab);fs=t==='ohdoor'?13:12}
+ else if(t==='servicedoor'){ly=0;lx=0;txt0=(o.label||IT[t].lab);fs=11}
  else if(t==='window'){ly=-h/2-12;txt0=o.label||'WINDOW';fs=11}
  else if(t==='pole'){ly=-w/2-12;txt0=o.label||'POLE'}
  else if(t==='housecorner'){lx=-w/2+w*0.35;ly=-h/2+h*0.35;txt0=o.label||'HOUSE';fs=13}
  if(!txt0)return null;const q=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],o.rot||0);/* keep text above the item when the symbol is flipped */
- if(t==='north')return null;if(t==='ohdoor'||t==='window'||t==='pole'){const a=readable(o.rot||0);const q2=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],a);return{x:q2[0],y:q2[1]+fs*.35,t:txt0,fs,fill}}
+ if(t==='north')return null;if(t==='ohdoor'||t==='partydoor'||t==='window'||t==='pole'){const a=readable(o.rot||0);const q2=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],a);return{x:q2[0],y:q2[1]+fs*.35,t:txt0,fs,fill}}
  return{x:q[0],y:q[1]+fs*.35,t:txt0,fs,fill}}
 function objSVG(o){const y=styleOf(o);const dash=y.dash?' stroke-dasharray="'+y.dash+'"':'';let s='';
  if(o.g==='pts'){
@@ -268,9 +270,9 @@ function objSVG(o){const y=styleOf(o);const dash=y.dash?' stroke-dasharray="'+y.
    if(o.type==='existing'&&o.form==='rect')s+='<path d="M'+(-o.w/2)+' '+(-o.h/2)+'L'+(o.w/2)+' '+(o.h/2)+'M'+(o.w/2)+' '+(-o.h/2)+'L'+(-o.w/2)+' '+(o.h/2)+'" stroke="#b91c1c" stroke-width="1.4"/>';
    s+='</g>';s+=boxLabel(o,[o.cx,o.cy]);return s;}
  return s;}
-function boxLabel(o,c){const it=IT[o.type]||{};const lines=[];const name=o.label!=null&&o.label!==''?o.label:(o.type==='garage'&&st.sheet==='siteplan'?'PROPOSED GARAGE':(it.lab||''));if(name)lines.push(name);
- if(o.g==='box'&&o.form==='rect'&&o.type!=='text'){const d=objDims(o);lines.push(fmtFt(d.w)+' x '+fmtFt(d.h));}
- if(o.g==='box'&&o.form==='ellipse'&&(o.type==='tree'||o.type==='circle')){const d=objDims(o);if(o.type==='circle'||o.dimW!=null)lines.push(Math.abs(d.w-d.h)<0.05?'⌀ '+fmtFt(d.w):fmtFt(d.w)+' x '+fmtFt(d.h));}
+function boxLabel(o,c){const typedWL=o.dimW!=null&&o.dimL!=null;const it=IT[o.type]||{};const lines=[];const name=o.label!=null&&o.label!==''?o.label:(o.type==='garage'&&st.sheet==='siteplan'?'PROPOSED GARAGE':(it.lab||''));if(name)lines.push(name);
+ if(o.g==='box'&&o.form==='rect'&&o.type!=='text'&&typedWL){lines.push(fmtFt(o.dimW)+' x '+fmtFt(o.dimL));}
+ if(o.g==='box'&&o.form==='ellipse'&&(o.type==='tree'||o.type==='circle')){const d=objDims(o);if(o.dimW!=null)lines.push(Math.abs(d.w-d.h)<0.05?'⌀ '+fmtFt(d.w):fmtFt(d.w)+' x '+fmtFt(d.h));}
  if(CONC_KEYS.includes(o.type)){const a=objArea(o);if(a)lines.push(Math.round(a.sf)+' SF');}
  if(!lines.length)return '';let fs=o.type==='garage'?16:14;let s='';const bh=o.g==='box'?o.h:R.bbox(o.pts).h,bw=o.g==='box'?o.w:R.bbox(o.pts).w;if(lines.length>1&&bh<lines.length*fs*1.2+4){const one=lines.join('  ');fs=Math.min(fs,Math.max(9,bh-4));return txt(c[0],c[1]+fs*.35,one,{fs,fit:textW(one,fs,800)>bw+40?bw+40:0});}lines.forEach((ln,i)=>{s+=txt(c[0],c[1]+(i-(lines.length-1)/2)*fs*1.2+fs*.35,ln,{fs})});return s;}
 function concreteBoxSVG(){if(!st.showConcrete||st.sheet!=='concrete')return '';const rows=concreteRows();if(!rows.length)return '';const d=SH().draw;const fs=13,lh=18,x=d.x+8,w=d.w-16;const h=26+rows.length*lh+24;const y=d.y+d.h-h-8;
@@ -325,18 +327,18 @@ function newObj(type,geo){return Object.assign({id:uid(),type,label:''},geo)}
 function addObj(o){snap();S().objects.push(o);changed();return o}
 function placeBox(type,cx,cy,wFt,hFt,form){const p=pxf();const o=newObj(type,{g:'box',form:form||'rect',cx,cy,w:wFt*p,h:hFt*p,rot:0,dimW:wFt,dimL:hFt});
  const d=SH().draw;o.cx=Math.max(d.x+o.w/2,Math.min(d.x+d.w-o.w/2,o.cx));o.cy=Math.max(d.y+o.h/2,Math.min(d.y+d.h-o.h/2,o.cy));if(o.w>d.w)o.cx=d.x+d.w/2;if(o.h>d.h)o.cy=d.y+d.h/2;
- if(st.snap&&form!=='ellipse'){const {A}=anchorsAndSegs(null);const r=R.snapBox(o,A,16/st.scale);Object.assign(o,r.box,{w:o.w,h:o.h,cx:r.joins?r.box.cx:o.cx,cy:r.joins?r.box.cy:o.cy});}
+ if(st.snap&&form!=='ellipse'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapBox(o,A,16/st.scale,Sg);Object.assign(o,r.box,{w:o.w,h:o.h,cx:r.joins?r.box.cx:o.cx,cy:r.joins?r.box.cy:o.cy});}
  return addObj(o);}
 function nearestWall(p,tol){const {Sg}=anchorsAndSegs(null);let best=null,bd=tol;Sg.forEach(sg=>{const r=R.segDist(p,sg[0],sg[1]);if(r.d<bd){bd=r.d;best={pt:r.pt,a:Math.atan2(sg[1][1]-sg[0][1],sg[1][0]-sg[0][0]),c:sg.c||null}}});return best}
 function readable(a){a=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(a>Math.PI/2+1e-6&&a<=3*Math.PI/2+1e-6)a-=Math.PI;if(a>Math.PI)a-=2*Math.PI;return a}
-function placeSym(type,c,widthPx,rotA){const it=IT[type],p=pxf();let w=widthPx||it.def[0]*p;if(type==='north'){return addObj(newObj(type,{g:'box',form:'symbol',cx:c[0],cy:c[1],w:54,h:78,rot:0}))}const swing=type==='servicedoor'||type==='partydoor';
+function placeSym(type,c,widthPx,rotA){const it=IT[type],p=pxf();let w=widthPx||it.def[0]*p;if(type==='north'){return addObj(newObj(type,{g:'box',form:'symbol',cx:c[0],cy:c[1],w:54,h:78,rot:0}))}const swing=type==='servicedoor';if((type==='ohdoor'||type==='partydoor')){w=it.door[0]*p;}
  let h=swing?w:(type==='pole'?w:(type==='housecorner'?(widthPx?w:it.def[1]*p):it.def[1]*p));
  let rot=rotA||0,inward=null;const wall=type==='pole'||type==='housecorner'?null:nearestWall(c,Math.max(24/st.scale,h));
  if(wall){c=wall.pt;rot=wall.a;inward=wall.c;}
  rot=readable(rot);if(Math.abs(Math.sin(rot))<.12)rot=0;else if(Math.abs(Math.cos(rot))<.12)rot=Math.PI/2;
  let cx=c[0],cy=c[1];
  if(swing){let off=R.rot([0,-h/2],[0,0],rot);if(inward&&(off[0]*(inward[0]-cx)+off[1]*(inward[1]-cy))<0){rot+=Math.PI;off=[-off[0],-off[1]]}cx+=off[0];cy+=off[1];}
- return addObj(newObj(type,{g:'box',form:'symbol',cx,cy,w,h,rot}));}
+ const extra=it.door?{door:it.door.slice()}:{};return addObj(newObj(type,Object.assign({g:'box',form:'symbol',cx,cy,w,h,rot},extra)));}
 async function tapPlace(p){const it=IT[st.item];
  if(it.k==='text'){const v=await ask('Text on the sheet',[{id:'t',label:'Text',value:'',type:'textarea',ph:'e.g. Concrete 4in, Alley, Gas meter'}]);if(!v||!v.t.trim())return;const fs=18;const lines=v.t.trim().split('\n');const w=Math.max(...lines.map(l=>textW(l,fs,800)))+8;addObj(newObj('text',{g:'box',form:'text',cx:p[0],cy:p[1],w,h:lines.length*fs*1.15+6,rot:0,text:v.t.trim(),fs}));return;}
  if(it.sym){placeSym(it.k,p);return;}
@@ -353,11 +355,12 @@ function finishStroke(pts){const it=IT[st.item]||IT.line,unit=1/st.scale;
  if(rec.g==='tap'){const h=hitTest(rec.at||pts[0],12*unit);if(h)return selectObj(h);if(it.stamp)return tapPlace(rec.at||pts[0]);hint('That was a tap. Draw a longer stroke, or use Select to pick an item.');return;}
  let o;
  if(rec.g==='box'){o=newObj(it.k,{g:'box',form:rec.form,cx:rec.cx,cy:rec.cy,w:rec.w,h:rec.h,rot:rec.rot||0});
-   if(st.snap){const {A}=anchorsAndSegs(null);const r=R.snapBox(o,A,16*unit);o=Object.assign(o,r.box);if(r.joins)hint('Joined to '+r.joins+' corner'+(r.joins>1?'s':''),1400);}}
+   if(st.snap){const {A,Sg}=anchorsAndSegs(null);const r=R.snapBox(o,A,18*unit,Sg);o=Object.assign(o,r.box);if(r.joins)hint('Snapped flush',1200);}}
  else{o=newObj(it.k,{g:'pts',pts:rec.pts,closed:!!rec.closed});
-   if(st.snap&&it.k!=='free'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapPts({pts:o.pts,closed:o.closed},A,it.k==='dimension'?[]:Sg,(it.k==='dimension'?8:16)*unit);o.pts=r.shape.pts;if(r.joins)hint('Joined '+r.joins+' end'+(r.joins>1?'s':''),1400);}}
+   if(st.snap&&it.k!=='free'){const {A,Sg}=anchorsAndSegs(null);const r=R.snapPts({pts:o.pts,closed:o.closed},A,it.k==='dimension'?[]:Sg,(it.k==='dimension'?10:18)*unit);o.pts=r.shape.pts;if(r.joins||r.flush)hint(r.flush?'Snapped flush to the line':'Snapped to the corner',1200);}}
  addObj(o);
- if(it.k==='garage'||CONC_KEYS.includes(it.k)){const d=o.g==='box'?objDims(o):null;if(d)hint(it.n+' '+fmtFt(d.w)+' x '+fmtFt(d.h)+' — tap Select, then it, to type the exact size',3200);}
+ if(it.k==='dimension'){selectObj(o);setTimeout(()=>{const i=document.querySelector('[data-seg="0"]');if(i)i.focus()},60);hint('Type the length for this dimension',2200);}
+ else if(it.k==='garage'||CONC_KEYS.includes(it.k))hint('Drawn. Tap Select, then the shape, to type its size.',2600);
 }
 
 /* ---------- selection editing ---------- */
@@ -378,13 +381,15 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
    h+='<div class="field"><label>Label on the sheet</label><input id="pLabel" value="'+E(o.label||'')+'" placeholder="'+E(it.lab||'(none)')+'"></div>';}
  else h+='<div class="field"><label>Text</label><textarea id="pText">'+E(o.text||'')+'</textarea></div><div class="field"><label>Text size</label><select id="pFs">'+[12,14,18,22,28,36].map(v=>'<option'+(v===(o.fs||18)?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
  if(o.g==='box'&&o.type!=='text'){const d=objDims(o);
-   if(o.form==='symbol')h+='<div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+fmtFt(d.w)+'"></div>';
-   else if(o.form==='ellipse'&&Math.abs(o.w-o.h)<1)h+='<div class="field"><label>Diameter</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="'+fmtFt(d.w)+' (scaled)"></div>';
-   else h+='<div class="row2"><div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="'+fmtFt(d.w)+' (scaled)"></div><div class="field"><label>Length</label><input id="pL" inputmode="decimal" value="'+(o.dimL!=null?fmtFt(o.dimL):'')+'" placeholder="'+fmtFt(d.h)+' (scaled)"></div></div>';
-   h+='<div class="muted" style="margin:-2px 0 6px">Type feet and inches like 22 or 22\'6. The shape resizes to the grid scale.</div>';}
+   if(o.form==='symbol'&&(o.type==='ohdoor'||o.type==='partydoor'))h+='<div class="field"><label>Door size (width x height)</label><input id="pDoor" value="'+E(doorSize(o))+'" placeholder="'+(o.type==='ohdoor'?'16x7':'9x7')+'"></div>';
+   else if(o.form==='symbol')h+='<div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+fmtFt(d.w)+'"></div>';
+   else if(o.form==='ellipse'&&Math.abs(o.w-o.h)<1)h+='<div class="field"><label>Diameter</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div>';
+   else h+='<div class="row2"><div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div><div class="field"><label>Length</label><input id="pL" inputmode="decimal" value="'+(o.dimL!=null?fmtFt(o.dimL):'')+'" placeholder="type feet"></div></div>';
+   if(o.form!=='symbol')h+='<div class="muted" style="margin:-2px 0 6px">Type feet and inches like 22 or 22\'6. Blank = no size on the sheet. A typed size prints and resizes the shape.</div>';}
  if(o.g==='pts'&&o.type!=='free'){const n=o.pts.length,segs=o.closed?n:n-1;h+='<div class="field"><label>'+(segs>1?'Side lengths':'Length')+'</label><div class="row2">';
-   for(let i=0;i<segs;i++){const typed=o.segDims&&o.segDims[i]!=null;h+='<input data-seg="'+i+'" inputmode="decimal" value="'+(typed?fmtFt(o.segDims[i]):'')+'" placeholder="'+(segs>1?'Side '+(i+1)+': ':'')+fmtFt(R.D(o.pts[i],o.pts[(i+1)%n])/pxf())+'">';}
-   h+='</div><div class="muted" style="margin-top:4px">Blank = measured from the grid. A typed length prints on the sheet.</div></div>';}
+   for(let i=0;i<segs;i++){const typed=o.segDims&&o.segDims[i]!=null;h+='<input data-seg="'+i+'" inputmode="decimal" value="'+(typed?fmtFt(o.segDims[i]):'')+'" placeholder="'+(segs>1?'Side '+(i+1):'type feet')+'">';}
+   h+='</div><div class="muted" style="margin-top:4px">Blank = no length on the sheet. A typed length prints.</div></div>';
+   if(o.closed&&CONC_KEYS.includes(o.type))h+='<div class="field"><label>Square feet (optional — or type all 4 sides)</label><input id="pSF" inputmode="decimal" value="'+(o.sfTyped>0?o.sfTyped:'')+'" placeholder="type sq ft"></div>';}
  if(CONC_KEYS.includes(o.type)){const t=defaultThk(o);h+='<div class="field"><label>Concrete thickness (inches)</label><input id="pThk" inputmode="decimal" value="'+(o.thk!=null?o.thk:'')+'" placeholder="'+(t?t.v+'" — '+t.src:'Enter thickness')+'"></div><div id="pConc" class="muted"></div>';}
  h+='<div class="btns">'+(o.type!=='text'||true?'<button type="button" id="pRotL">⟲ 15°</button><button type="button" id="pRotR">⟳ 15°</button><button type="button" id="pRot90">90°</button>':'')+'</div>';
  h+='<div class="btns"><button type="button" id="pDup">Duplicate</button><button type="button" class="danger" id="pDel">Delete</button></div>';
@@ -396,7 +401,7 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
  on('pText','input',e=>{o.text=e.target.value;const lines=o.text.split('\n');const fs=o.fs||18;o.w=Math.max(...lines.map(l=>textW(l,fs,800)))+8;o.h=lines.length*fs*1.15+6;persist();renderAll()});on('pText','focus',()=>snap());
  on('pFs','change',e=>{snap();o.fs=+e.target.value;const lines=String(o.text||'').split('\n');o.w=Math.max(...lines.map(l=>textW(l,o.fs,800)))+8;o.h=lines.length*o.fs*1.15+6;changed()});
  const applyWL=()=>{const wv=$('pW')?parseFt($('pW').value):null,lv=$('pL')?parseFt($('pL').value):null;snap();const p=pxf();
-   if(o.form==='symbol'){if(wv>0){const ow=o.w;o.w=wv*p;if(o.type==='servicedoor'||o.type==='partydoor'||o.type==='pole'||o.type==='housecorner')o.h=o.type==='housecorner'?o.h:o.w;}changed();return;}
+   if(o.form==='symbol'){if(wv>0){const ow=o.w;o.w=wv*p;if(o.type==='servicedoor'||o.type==='pole'||o.type==='housecorner')o.h=o.type==='housecorner'?o.h:o.w;}changed();return;}
    if(o.form==='ellipse'&&!$('pL')){if(wv>0){o.dimW=o.dimL=wv;o.w=o.h=wv*p}else{o.dimW=o.dimL=null}changed();return;}
    const tl=R.rot([o.cx-o.w/2,o.cy-o.h/2],[o.cx,o.cy],o.rot||0);
    o.dimW=wv>0?wv:null;o.dimL=lv>0?lv:null;if(wv>0)o.w=wv*p;if(lv>0)o.h=lv*p;
@@ -406,13 +411,15 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
    changed();};
  on('pW','change',applyWL);on('pL','change',applyWL);
  box.querySelectorAll('[data-seg]').forEach(inp=>inp.addEventListener('change',()=>{snap();const i=+inp.dataset.seg;o.segDims=o.segDims||[];const v=parseFt(inp.value);o.segDims[i]=v>0?v:null;changed()}));
+ on('pSF','change',e=>{snap();const v=parseFloat(e.target.value);o.sfTyped=v>0?v:null;changed()});
+ on('pDoor','change',e=>{const m=String(e.target.value||'').toLowerCase().replace(/×/g,'x').split('x');const a=parseFt(m[0]),b=m.length>1?parseFt(m[1]):null;if(!(a>0)){hint('Type the door like 16x7');return}snap();o.door=[a,b>0?b:(o.door||IT[o.type].door)[1]];o.w=a*pxf();changed();renderProps(true)});
  on('pThk','change',e=>{snap();const v=parseFloat(e.target.value);o.thk=v>0?v:null;changed()});
  updateReadouts();}
-function updateReadouts(){const o=selObj();const el=$('pConc');if(!o||!el)return;const r=concreteRows().find(x=>x.o.id===o.id);if(!r){el.textContent='';return}
- el.innerHTML=Math.round(r.sf)+' SF'+(r.typed?'':' (from the drawing — type the exact size for exact numbers)')+(r.thk?' × '+r.thk.v+'" = <b>'+r2(r.cy).toFixed(2)+' CY</b>':' — <span class="need">enter a thickness to get yards</span>');}
+function updateReadouts(){const o=selObj();const el=$('pConc');if(!o||!el)return;const r=concreteRows().find(x=>x.o.id===o.id);if(!r){el.textContent='Type the size above to get square feet and yards.';return}
+ el.innerHTML=Math.round(r.sf)+' SF'+''+(r.thk?' × '+r.thk.v+'" = <b>'+r2(r.cy).toFixed(2)+' CY</b>':' — <span class="need">enter a thickness to get yards</span>');}
 
 /* ---------- concrete summary panel ---------- */
-function renderConcreteSummary(){const el=$('concreteSum');if(!el)return;const rows=concreteRows();if(!rows.length){el.innerHTML='Draw a garage, apron, driveway, approach, sidewalk or slab to see square feet and yards.';return}
+function renderConcreteSummary(){const el=$('concreteSum');if(!el)return;const rows=concreteRows();if(!rows.length){el.innerHTML='Tap a garage, apron, driveway, approach, sidewalk or slab and type its size to see square feet and yards.';return}
  let tot=0,sf=0,miss=0;let h='<table class="ctable"><tr><th>Item</th><th class="n">SF</th><th class="n">Thick</th><th class="n">CY</th></tr>';
  rows.forEach(r=>{sf+=r.sf;if(r.cy!=null)tot+=r.cy;else miss++;h+='<tr><td>'+E(r.name)+(r.dims&&r.o.form==='rect'?'<br><small>'+fmtFt(r.dims.w)+' x '+fmtFt(r.dims.h)+(r.typed?'':' (scaled)')+'</small>':'')+'</td><td class="n">'+Math.round(r.sf)+'</td><td class="n">'+(r.thk?r.thk.v+'"':'<button type="button" data-fix="'+r.o.id+'" style="min-height:30px;padding:2px 6px" class="need">Enter</button>')+'</td><td class="n">'+(r.cy!=null?r2(r.cy).toFixed(2):'—')+'</td></tr>'});
  h+='<tr><th>Total</th><th class="n">'+Math.round(sf)+'</th><th></th><th class="n">'+r2(tot).toFixed(2)+'</th></tr></table>';
@@ -625,7 +632,7 @@ function init(){buildPalettes();
  ['pdfBtn','pdfBtnW'].forEach(id=>$(id)&&($(id).onclick=exportPdf));$('pngBtn').onclick=exportPng;
  $('clearBtn').onclick=async()=>{const v=await ask('Clear the '+SH().name.toLowerCase()+'?',[{id:'c',label:'Type CLEAR to remove every item on this sheet (Undo brings it back)',value:''}],'Clear');if(v&&/^clear$/i.test(v.c.trim())){snap();S().objects=[];st.sel=null;changed()}};
  $('scaleSel').onchange=e=>{S().pxf=+e.target.value;scaleNote();persist();renderAll();renderProps(true)};
- $('gridChk').onchange=e=>{st.grid=e.target.checked;renderAll()};$('snapChk').onchange=e=>{st.snap=e.target.checked};$('lenChk').onchange=e=>{st.lens=e.target.checked;renderAll()};
+ const syncGrid=()=>{$('gridChk').checked=st.grid;const b=$('gridFab');if(b){b.textContent='Grid: '+(st.grid?'On':'Off');b.classList.toggle('off',!st.grid)}};$('gridChk').onchange=e=>{st.grid=e.target.checked;syncGrid();renderAll()};if($('gridFab')){['pointerdown','touchstart','mousedown'].forEach(t=>$('gridFab').addEventListener(t,e=>e.stopPropagation()));$('gridFab').onclick=e=>{e.stopPropagation();st.grid=!st.grid;syncGrid();renderAll()}}syncGrid();$('snapChk').onchange=e=>{st.snap=e.target.checked};$('lenChk').onchange=e=>{st.lens=e.target.checked;renderAll()};
  $('fingerPanChk').onchange=e=>{st.fingerPan=e.target.checked;hint(st.fingerPan?'Apple Pencil draws, one finger moves the view.':'Finger and pencil both draw. Two fingers move and zoom.',2600)};
  $('showConcreteBox').onchange=e=>{st.showConcrete=e.target.checked;persist();renderAll()};
  document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.key==='Delete'||e.key==='Backspace')&&st.sel){e.preventDefault();deleteSel()}else if(e.key==='Escape')selectObj(null)});

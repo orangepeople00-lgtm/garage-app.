@@ -677,6 +677,10 @@ function openJobDrawing(id){
   const j=jobs.find(x=>x.id===id); if(!j) return;
   window.location.href='Drawing.html?'+jobQs(j);
 }
+function openJobSketch(id){
+  const j=jobs.find(x=>x.id===id); if(!j) return;
+  window.location.href='sketch.html?'+jobQs(j);
+}
 function openJobPlans(id){
   const j=jobs.find(x=>x.id===id); if(!j) return;
   const plan=plansForJob(j)[0];
@@ -694,6 +698,7 @@ function jobFileButtons(j){
     <button class="btn primary sm" onclick="event.stopPropagation();openDrawer('${j.id}')">Open job</button>
     <button class="btn light sm" onclick="event.stopPropagation();openJobEstimator('${j.id}')">${est?'Estimate':'New estimate'}</button>
     <button class="btn light sm" onclick="event.stopPropagation();openJobDrawing('${j.id}')">Drawing</button>
+    <button class="btn light sm" onclick="event.stopPropagation();openJobSketch('${j.id}')">Sketch</button>
     <button class="btn light sm" onclick="event.stopPropagation();openJobPlans('${j.id}')">${plan?'Plans':'Plans'}</button>
     <button class="btn light sm" onclick="event.stopPropagation();openJobCarpenter('${j.id}')">Carpenter</button>
   </div>`;
@@ -730,6 +735,7 @@ function renderHomeTiles(){
     ['Repair','Price a repair',L('repair.html?v='),'Sell'],
     ['Repair History','Saved repair sheets','openRepairHistory()','Sell'],
     ['Drawing','Site sketch — starts blank',L('Drawing.html?fresh=1&v='),'Sell'],
+    ['Sketch Drawing','Draw it yourself — lines straighten',L('sketch.html?v='),'Sell'],
     [mgr?'Estimate History':'History',mgr?'Saved customer sheets':'Your saved estimates',V('estimateHistory'),'Sell'],
     ['Today',mgr?'Jobs on the schedule today':'Your jobs scheduled today',V('week'),'Build',c.today],
     [mgr?'Jobs':'My jobs',(mgr?'Active jobs':'Your active jobs')+(c.hold||c.overdue?` • ${c.hold} on hold • ${c.overdue} overdue`:''),V('dashboard'),'Build',c.active,false],
@@ -3193,6 +3199,7 @@ function jobFolderHtml(j,docs){
     :jfRow('Estimate',none,jfBtn('+ Create',`window.location.href='estimator.html?'+jobQs(jobs.find(x=>x.id==='${id}'))`,1)));
   const ds=jfDrawingSaved(j);
   out.push(jfRow('Drawing',ds?('Saved on this device'+(ds!=='saved'?' • '+new Date(ds).toLocaleDateString():'')):none+' <span class="muted small">(drawings are saved per device)</span>',jfBtn(ds?'Open':'+ Create',`openJobDrawing('${id}')`,1)));
+  { const sk=docs.filter(d=>/^sketch_/.test(d.file_name||'')).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))); out.push(jfRow('Sketch',sk.length?esc(sk.map(d=>d.document_type||'Sketch').filter((v,i,a)=>a.indexOf(v)===i).join(', '))+' • '+dt(sk[0]):none,jfBtn(sk.length?'Open':'+ Create',`openJobSketch('${id}')`,1))); }
   out.push(plans.length?plans.map(p=>jfRow('Garage Plans',`Plan set • ${dt(p)}`,jfBtn('Open',`window.location.href='GaragePlans.html?planId='+encodeURIComponent('${esc(p.id)}')+'&jobId=${id}&v='+Date.now()`,1))).join('')
     :jfRow('Garage Plans',none,jfBtn('+ Create',`window.location.href='GaragePlans.html?'+jobQs(jobs.find(x=>x.id==='${id}'))`,1)));
   out.push(jfRow('Carpenter Sheet',`<span id="jfCarpInfo">${'Built from this job'+(ests.length?' + linked estimate':'')}</span>`,jfBtn('Open',`openJobCarpenter('${id}')`,1)));

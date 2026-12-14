@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Absolute Garage Builders Sketch Drawing</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#111;--navy:#0f274b;--green:#166534;--line:#cfd5dc}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#eef1f4;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit}
+button{border:1px solid #c7ced6;background:#fff;border-radius:9px;padding:8px 10px;cursor:pointer;color:#111;min-height:40px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button.dark{background:#111;color:#fff;border-color:#111}
+button.navy{background:var(--navy);color:#fff;border-color:var(--navy)}
+button.green{background:var(--green);color:#fff;border-color:var(--green)}
+button.danger{color:#b42318;border-color:#f1b5ae}
+button.on{background:var(--green);color:#fff;border-color:var(--green)}
+button:disabled{opacity:.45}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff;font-size:16px;min-height:40px}
+textarea{min-height:70px;resize:vertical}
+label{display:block;font-size:12px;color:#475467;margin:0 0 3px;font-weight:700}
+.topbar{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);padding-top:max(6px,env(safe-area-inset-top))}
+.topbar .brand{display:flex;flex-direction:column;line-height:1.1;margin-right:4px;min-width:0}
+.topbar .brand b{font-size:16px;white-space:nowrap}
+.topbar .brand small{color:#667085;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.topbar .spacer{flex:1 1 auto;min-width:4px}
+.topbar button{font-size:13px;padding:6px 10px;white-space:nowrap}
+.topbar select{width:auto;min-height:40px;font-size:14px;font-weight:700}
+.wrap{flex:1 1 auto;display:flex;min-height:0;position:relative}
+.side{width:340px;flex:0 0 340px;background:#fff;border-right:1px solid var(--line);overflow:auto;padding:10px;-webkit-overflow-scrolling:touch}
+.section{border:1px solid #dfe4e8;border-radius:10px;padding:10px;margin:0 0 10px}
+.section h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px;color:#475467}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+.field{margin-bottom:8px;min-width:0}
+.muted{color:#667085;font-size:12px;line-height:1.35}
+.stage{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;min-height:0;position:relative}
+.viewport{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:#d9dee4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.paper{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 4px 22px rgba(0,0,0,.18)}
+.paper img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.paper svg{position:absolute;inset:0;overflow:visible}
+.toolrow,.palette{flex:0 0 auto;display:flex;gap:6px;padding:6px 8px;background:#fff;border-top:1px solid var(--line)}
+.toolrow button{flex:1 1 0;min-width:0;font-size:13px;font-weight:700;padding:4px 3px;min-height:46px;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+#drawTool{flex:1.5 1 0}
+#drawTool .dtN{font-size:12px}
+@media(max-width:999px){#drawTool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}#drawTool .dtN{font-size:11px;line-height:1.05;white-space:normal;word-break:break-word;max-height:2.2em;overflow:hidden}}
+.palette{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:74px;min-height:56px;padding:4px 8px;font-size:12px;font-weight:700;line-height:1.1;border-radius:10px;text-align:center}
+.chip svg{width:26px;height:20px;display:block}
+.chip.sel{background:var(--navy);color:#fff;border-color:var(--navy)}
+.chip.sel svg *{stroke:#fff}
+.side .palgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.side .palgrid .chip{min-width:0;width:100%}
+.props{position:absolute;z-index:20;background:#fff;border:2px solid var(--navy);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;overflow:auto;-webkit-overflow-scrolling:touch;display:none}
+.props.show{display:block}
+.props h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.props .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.props .btns button{flex:1 1 auto;font-weight:700}
+.hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:15;background:rgba(15,39,75,.92);color:#fff;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;pointer-events:none;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{font-size:12px;margin-top:6px;line-height:1.3;overflow-wrap:anywhere}
+.status.bad{color:#b91c1c}.status.ok{color:#166534}
+.ctable{width:100%;border-collapse:collapse;font-size:12px}
+.ctable td,.ctable th{border-bottom:1px solid #e5e7eb;padding:4px 3px;text-align:left;vertical-align:top}
+.ctable td.n,.ctable th.n{text-align:right;white-space:nowrap}
+.need{color:#b91c1c;font-weight:700}
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:flex-end;justify-content:center}
+.modalbg.show{display:flex}
+.modal{background:#fff;width:min(560px,100%);max-height:88dvh;overflow:auto;border-radius:14px 14px 0 0;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+@media(min-width:700px){.modalbg{align-items:center}.modal{border-radius:14px}}
+.joblist button{display:block;width:100%;text-align:left;margin:0 0 6px;padding:9px 10px}
+.joblist small{color:#667085}
+.backdrop{display:none}
+/* desktop: sidebar; phone/tablet portrait: sidebar becomes a drawer */
+.only-narrow{display:none}
+.toolrow .only-narrow,.topbar .only-narrow{align-items:center;justify-content:center}
+@media(max-width:999px){
+ .side{position:absolute;z-index:40;left:0;top:0;bottom:0;width:min(380px,92vw);transform:translateX(-105%);transition:transform .18s ease;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+ .side.open{transform:none}
+ .backdrop.show{display:block;position:absolute;inset:0;z-index:39;background:rgba(0,0,0,.3)}
+ .only-wide{display:none!important}
+ .only-narrow{display:inline-flex}
+ .topbar .brand small{max-width:120px}
+}
+@media(min-width:1000px){.palette{display:none}}
+@media(max-width:999px){.only-wide-block{display:none}}
+@media(min-width:1000px){.only-narrow-block{display:none}}
+@media(max-width:999px){.props{left:8px;right:8px;bottom:8px;max-height:46%}}
+@media(min-width:1000px){.props{right:12px;top:12px;width:320px;max-height:calc(100% - 24px)}}
+/* phone landscape: short screen */
+@media(max-height:500px) and (orientation:landscape){
+ .topbar{padding:3px 6px}.topbar .brand small{display:none}
+ .topbar button,.topbar select{min-height:36px;padding:4px 8px}
+ .toolrow{padding:3px 6px}.toolrow button{min-height:38px}
+ .stage{flex-direction:row}
+ .viewport{order:2}
+ .palette{order:1;flex-direction:column;overflow-x:hidden;overflow-y:auto;width:104px;border-top:0;border-right:1px solid var(--line);padding:4px;padding-left:max(4px,env(safe-area-inset-left))}
+ .toolrow{order:3;flex-direction:column;overflow-y:auto;width:92px;border-top:0;border-left:1px solid var(--line);padding:4px;padding-right:max(4px,env(safe-area-inset-right))}
+ .toolrow button{flex:0 0 auto;min-height:40px;width:100%}
+ #drawTool{flex:0 0 auto}
+ .chip{min-height:44px;min-width:0;width:100%;flex-direction:row;gap:4px;justify-content:flex-start;text-align:left;font-size:11px}
+ .chip svg{width:20px;height:16px;flex:0 0 auto}
+ .props{max-height:70%;left:auto;width:min(360px,60%);top:6px;bottom:6px;right:6px}
+}
+@media(max-width:420px){.topbar button{padding:6px 10px;font-size:14px}.topbar select{font-size:14px;max-width:132px}.toolrow{gap:4px;padding:5px 5px}.toolrow button{font-size:12px}.topbar .brand small{max-width:118px}}
+@media print{body{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar" id="topbar">
+  <button type="button" class="only-narrow dark" id="menuBtn" aria-label="Menu">☰</button>
+  <div class="brand"><b>Sketch<span class="only-wide">&nbsp;Drawing</span></b><small id="jobLine">No job picked</small></div>
+  <select id="sheetSel" aria-label="Sheet"><option value="concrete">Concrete</option><option value="obstruction">Obstruction</option></select>
+  <span class="spacer"></span>
+  <button type="button" class="only-wide" onclick="goDash()">← Dashboard</button>
+  <button type="button" class="only-wide" onclick="goDrawingApp()">Drawing App</button>
+  <button type="button" id="undoBtn" class="only-wide">↶<span class="only-wide">&nbsp;Undo</span></button>
+  <button type="button" id="redoBtn" class="only-wide">↷<span class="only-wide">&nbsp;Redo</span></button>
+  <button type="button" class="only-wide" data-tool="select">Select</button>
+  <button type="button" class="only-wide" data-tool="erase">Eraser</button>
+  <button type="button" class="only-wide" data-tool="pan">✋ Move view</button>
+  <button type="button" class="only-wide" id="fitBtnW">Fit</button>
+  <button type="button" class="only-wide" id="areaBtnW">Drawing area</button>
+  <button type="button" class="only-wide" id="zoomOutW">−</button>
+  <button type="button" class="only-wide" id="zoomInW">+</button>
+  <button type="button" class="navy" id="saveBtn">Save</button>
+  <button type="button" class="dark only-wide" id="pdfBtnW">PDF</button>
+</div>
+<div class="wrap">
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="side" id="side">
+    <div class="section only-narrow-block">
+      <button type="button" class="dark" id="closeSideBtn" style="width:100%;margin-bottom:8px">✕ Back to the drawing</button>
+      <div class="row2"><button type="button" onclick="goDash()">← Dashboard</button><button type="button" onclick="goDrawingApp()">Drawing App</button></div>
+    </div>
+    <div class="section">
+      <h3>Job</h3>
+      <div id="jobBox" class="muted">No job picked. Pick one to fill the sheet and save to it.</div>
+      <div class="row2" style="margin-top:8px"><button type="button" class="navy" id="pickJobBtn">Pick job</button><button type="button" id="saveBtn2" class="green">Save to job</button></div>
+      <div id="saveStatus" class="status"></div>
+    </div>
+    <div class="section only-wide-block">
+      <h3>Draw an item</h3>
+      <div class="muted" style="margin-bottom:6px">Tap an item, then draw it. Lines straighten, shapes square up and ends join.</div>
+      <div class="palgrid" id="palSide"></div>
+    </div>
+    <div class="section">
+      <h3>Concrete</h3>
+      <div id="concreteSum" class="muted">Draw a garage, apron, driveway, approach, sidewalk or slab to see square feet and yards.</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="showConcreteBox" style="width:20px;height:20px;min-height:0;margin:0" checked> Show totals on the sheet</label>
+    </div>
+    <div class="section">
+      <h3>Sheet info</h3>
+      <div id="sharedFields"></div>
+      <details id="moreFields"><summary style="font-weight:700;font-size:13px;margin:6px 0;cursor:pointer">More sheet fields</summary><div id="sheetFields"></div></details>
+    </div>
+    <div class="section">
+      <h3>Drawing settings</h3>
+      <div class="field"><label for="scaleSel">Grid scale</label><select id="scaleSel"><option value="22">1 ft = 22 px (Drawing App)</option><option value="16">1 ft = 16 px</option><option value="12">1 ft = 12 px</option><option value="8">1 ft = 8 px</option><option value="5">1 ft = 5 px</option></select></div>
+      <div class="muted" id="scaleNote"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="gridChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Show grid (not printed)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="snapChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Join ends and corners</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="lenChk" style="width:20px;height:20px;min-height:0;margin:0" checked> Show lengths on lines</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;color:#111"><input type="checkbox" id="fingerPanChk" style="width:20px;height:20px;min-height:0;margin:0"> Apple Pencil draws, finger moves the view</label>
+    </div>
+    <div class="section">
+      <h3>Export</h3>
+      <div class="row2"><button type="button" class="dark" id="pdfBtn">Download PDF</button><button type="button" id="pngBtn">Download PNG</button></div>
+      <button type="button" class="danger" id="clearBtn" style="width:100%;margin-top:8px">Clear this sheet</button>
+      <div id="exportStatus" class="status"></div>
+    </div>
+  </aside>
+  <div class="stage">
+    <div class="viewport" id="viewport">
+      <div class="paper" id="paper"><img id="tpl" alt=""><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <div class="hint" id="hint"></div>
+      <div class="props" id="props"></div>
+    </div>
+    <div class="toolrow" id="toolrow">
+      <button type="button" data-tool="draw" id="drawTool">✏️ Draw</button>
+      <button type="button" data-tool="select">Select</button>
+      <button type="button" data-tool="erase">Eraser</button>
+      <button type="button" class="only-narrow" id="undoBtnN" aria-label="Undo">↶ Undo</button>
+      <button type="button" class="only-narrow" id="redoBtnN" aria-label="Redo">↷ Redo</button>
+      <button type="button" class="only-narrow" data-tool="pan">✋ View</button>
+      <button type="button" id="fitToggle">Whole sheet</button>
+    </div>
+    <div class="palette" id="palBottom"></div>
+  </div>
+</div>
+<div class="modalbg" id="modalbg"><div class="modal" id="modal"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sketch-assets/sketch-templates.js?v=20261214b"></script>
+<script src="sketch-recognize.js?v=20261214b"></script>
+<script src="sketch-app.js?v=20261214b"></script>
+</body>
+</html>

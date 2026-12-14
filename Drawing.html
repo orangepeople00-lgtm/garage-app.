@@ -2340,6 +2340,7 @@ button.danger{color:#b42318}
 <button type="button" id="saveDrawingBtn" class="primary" style="width:100%;min-height:44px;font-weight:900;margin-top:8px;background:#0f274b">Save Drawing</button>
 <button type="button" id="flushApronBtn" style="width:100%;min-height:40px;font-weight:800;margin-top:6px">Flush apron to garage</button>
 <button type="button" id="newDrawingBtn" style="width:100%;min-height:40px;margin-top:6px">New blank drawing</button>
+<button type="button" id="openSketchBtn" style="width:100%;min-height:40px;margin-top:6px;font-weight:800" onclick="(function(){var q=new URLSearchParams(location.search);q.delete('fresh');q.set('v',Date.now());location.href='sketch.html?'+q.toString()})()">✏️ Draw it yourself (Sketch Drawing)</button>
 <div class="field" style="margin-top:8px">
 <label>Sheet</label>
 <select id="mode">
@@ -2705,6 +2706,7 @@ button.danger{color:#b42318}
 <button id="zoomIn">+</button>
 <div class="spacer"></div>
 <button class="mini hide-on-mobile" type="button" onclick="window.location.href='index.html?v='+Date.now()">← Dashboard</button>
+<button class="mini hide-on-mobile" type="button" title="Hand-draw this sheet; lines straighten automatically" onclick="(function(){var q=new URLSearchParams(location.search);q.delete('fresh');q.set('v',Date.now());location.href='sketch.html?'+q.toString()})()">✏️ Sketch</button>
     <button id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
     <button id="redoBtn" title="Redo (Ctrl+Y / Ctrl+Shift+Z)">↷ Redo</button>
     <button class="mini hide-on-mobile" id="duplicateSelectedBtn" title="Duplicate selected object">⧉ Duplicate</button>

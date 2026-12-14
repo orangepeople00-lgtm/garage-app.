@@ -276,7 +276,7 @@ function symSVG(o){const w=o.w,t=o.type;let h=o.h;let s='';
 function doorSize(o){const d=o.door||(IT[o.type]||{}).door;if(!d)return '';const f=v=>{const i=Math.round(v*12);return i%12?Math.floor(i/12)+"'"+(i%12)+'"':String(i/12)};return f(d[0])+'x'+f(d[1])}
 function symLabel(o){const w=o.w,h=Math.min(o.h,pxf()),t=o.type;let lx=0,ly=0,txt0='',fs=12,fill='#111';
  if(t==='ohdoor'||t==='partydoor'){ly=-h/2-16;txt0=doorSize(o)+' '+(o.label||IT[t].lab);fs=t==='ohdoor'?13:12}
- else if(t==='servicedoor'||t==='sdhalf'||t==='sdfrench'){ly=0;lx=0;txt0=(o.label||IT[t].lab);fs=11}
+ else if(t==='servicedoor'||t==='sdhalf'||t==='sdfrench'){ly=0;lx=0;txt0=(o.dimW!=null?fmtFt(o.dimW)+' ':'')+(o.label||IT[t].lab);fs=11}
  else if(t==='meter'||t==='ac'){ly=-h/2-12;txt0=o.label||IT[t].lab;fs=11}
  else if(t==='window'){ly=-h/2-12;txt0=o.label||'WINDOW';fs=11}
  else if(t==='pole'){ly=-w/2-12;txt0=o.label||'POLE'}
@@ -317,15 +317,23 @@ function concreteBoxSVG(){if(!st.showConcrete||st.sheet!=='concrete')return '';c
  s+=txt(x+w-8,y+h-6,'TOTAL '+r2(tot).toFixed(2)+' CY'+(miss?' + items missing thickness':''),{fs,anchor:'end',halo:false,wt:900,fill:miss?'#b91c1c':'#111'});return s;}
 function gridSVG(){if(!st.grid)return '';const d=SH().draw,p=pxf();let s='<g pointer-events="none">';for(let i=0,x=d.x;x<=d.x+d.w+.1;i++,x=d.x+i*p){s+='<line x1="'+x+'" y1="'+d.y+'" x2="'+x+'" y2="'+(d.y+d.h)+'" stroke="'+(i%5?'#e0e7ef':'#b8c7d9')+'" stroke-width="'+(i%5?.6:1)+'"/>'}
  for(let i=0,y=d.y;y<=d.y+d.h+.1;i++,y=d.y+i*p){s+='<line x1="'+d.x+'" y1="'+y+'" x2="'+(d.x+d.w)+'" y2="'+y+'" stroke="'+(i%5?'#e0e7ef':'#b8c7d9')+'" stroke-width="'+(i%5?.6:1)+'"/>'}return s+'</g>';}
-function handleR(){return(window.matchMedia&&matchMedia('(pointer:coarse)').matches?13:9)/st.scale}
+const COARSE=()=>!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+function handleR(){return(COARSE()?12:8)/st.scale}
+/* touch area: at least 44px across on a phone */
+function handleHitR(){return(COARSE()?24:13)/st.scale}
+function isCircle(o){return o.g==='box'&&o.form==='ellipse'&&Math.abs(o.w-o.h)<1}
 function handlesFor(o){const r=handleR();const H=[];if(!o)return H;
- if(o.g==='box'){boxCorners(o).forEach((c,i)=>H.push({k:'corner',i,x:c[0],y:c[1]}));if(o.type!=='text'){const top=R.rot([o.cx,o.cy-o.h/2-34/st.scale],[o.cx,o.cy],o.rot||0);H.push({k:'rotate',x:top[0],y:top[1]});}}
+ if(o.g==='box'){const L=(x,y)=>R.rot([o.cx+x,o.cy+y],[o.cx,o.cy],o.rot||0);
+   if(isCircle(o)){const q=L(o.w/2,0);H.push({k:'radius',x:q[0],y:q[1]})}
+   else if(o.form==='symbol'){[[1,o.w/2,0],[3,-o.w/2,0]].forEach(([i,x,y])=>{const q=L(x,y);H.push({k:'side',i,x:q[0],y:q[1]})})}
+   else{boxCorners(o).forEach((c,i)=>H.push({k:'corner',i,x:c[0],y:c[1]}));if(o.type!=='text')[[0,0,-o.h/2],[1,o.w/2,0],[2,0,o.h/2],[3,-o.w/2,0]].forEach(([i,x,y])=>{const q=L(x,y);H.push({k:'side',i,x:q[0],y:q[1]})})}
+   if(o.type!=='text'){const top=R.rot([o.cx,o.cy-o.h/2-34/st.scale],[o.cx,o.cy],o.rot||0);H.push({k:'rotate',x:top[0],y:top[1]});}}
  else if(o.g==='pts'&&o.type!=='free')o.pts.forEach((q,i)=>H.push({k:'vertex',i,x:q[0],y:q[1]}));return H;}
 function selSVG(){const o=selObj();if(!o)return '';const r=handleR();let s='<g pointer-events="none">';
  if(o.g==='box'){const c=boxCorners(o);s+='<path d="'+ptsPath(c,true)+'" fill="none" stroke="#2563eb" stroke-width="'+(1.6/st.scale)+'" stroke-dasharray="'+(6/st.scale)+' '+(4/st.scale)+'"/>';}
  else{const b=R.bbox(o.pts);const pad=6/st.scale;s+='<rect x="'+(b.x0-pad)+'" y="'+(b.y0-pad)+'" width="'+(b.w+2*pad)+'" height="'+(b.h+2*pad)+'" fill="none" stroke="#2563eb" stroke-width="'+(1.4/st.scale)+'" stroke-dasharray="'+(6/st.scale)+' '+(4/st.scale)+'"/>';}
  handlesFor(o).forEach(h=>{if(h.k==='rotate'){s+='<line x1="'+o.cx+'" y1="'+o.cy+'" x2="'+h.x+'" y2="'+h.y+'" stroke="#2563eb" stroke-width="'+(1/st.scale)+'" opacity=".5"/><circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="#16a34a" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';}
-   else s+='<circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="#2563eb" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';});
+   else s+=h.k==='side'?'<rect x="'+(h.x-r*.8)+'" y="'+(h.y-r*.8)+'" width="'+(r*1.6)+'" height="'+(r*1.6)+'" rx="'+(r*.35)+'" fill="#fff" stroke="#2563eb" stroke-width="'+(3/st.scale)+'"/>':'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="'+(h.k==='radius'?'#f59e0b':'#2563eb')+'" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';});
  return s+'</g>';}
 function sheetMarkup(forExport){let s=defs()+chromeSVG();s+=fieldsSVG();s+='<g clip-path="url(#drawClip)">'+S().objects.map(objSVG).join('')+'</g>'+concreteBoxSVG();return s;}
 function selObj(){return st.sel?S().objects.find(o=>o.id===st.sel)||null:null}
@@ -421,10 +429,10 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
  else h+='<div class="field"><label>Text</label><textarea id="pText">'+E(o.text||'')+'</textarea></div><div class="field"><label>Text size</label><select id="pFs">'+[12,14,18,22,28,36].map(v=>'<option'+(v===(o.fs||18)?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
  if(o.g==='box'&&o.type!=='text'){const d=objDims(o);
    if(o.form==='symbol'&&(o.type==='ohdoor'||o.type==='partydoor'))h+='<div class="field"><label>Door size (width x height)</label><input id="pDoor" value="'+E(doorSize(o))+'" placeholder="'+(o.type==='ohdoor'?'16x7':'6x7')+'"></div>';
-   else if(o.form==='symbol')h+='<div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+fmtFt(d.w)+'"></div>';
+   else if(o.form==='symbol')h+='<div class="field"><label>Width (label only)</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div>';
    else if(o.form==='ellipse'&&Math.abs(o.w-o.h)<1)h+='<div class="field"><label>Diameter</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div>';
    else h+='<div class="row2"><div class="field"><label>Width</label><input id="pW" inputmode="decimal" value="'+(o.dimW!=null?fmtFt(o.dimW):'')+'" placeholder="type feet"></div><div class="field"><label>Length</label><input id="pL" inputmode="decimal" value="'+(o.dimL!=null?fmtFt(o.dimL):'')+'" placeholder="type feet"></div></div>';
-   if(o.form!=='symbol')h+='<div class="muted" style="margin:-2px 0 6px">Type feet and inches like 22 or 22\'6. Blank = no size on the sheet. A typed size prints and resizes the shape.</div>';}
+   if(o.form!=='symbol')h+='<div class="muted" style="margin:-2px 0 6px">Type feet and inches like 22 or 22\'6. Blank = no size on the sheet. A typed size prints and sets the math; it never changes how the shape is drawn. Drag the handles to resize.</div>';}
  if(o.g==='pts'&&o.type!=='free'){const n=o.pts.length,segs=o.closed?n:n-1;h+='<div class="field"><label>'+(segs>1?'Side lengths':'Length')+'</label><div class="row2">';
    for(let i=0;i<segs;i++){const typed=o.segDims&&o.segDims[i]!=null;h+='<input data-seg="'+i+'" inputmode="decimal" value="'+(typed?fmtFt(o.segDims[i]):'')+'" placeholder="'+(segs>1?'Side '+(i+1):'type feet')+'">';}
    h+='</div><div class="muted" style="margin-top:4px">Blank = no length on the sheet. A typed length prints.</div></div>';
@@ -440,18 +448,16 @@ function renderProps(force){const box=$('props');const o=selObj();if(!o){box.cla
  on('pText','input',e=>{o.text=e.target.value;const lines=o.text.split('\n');const fs=o.fs||18;o.w=Math.max(...lines.map(l=>textW(l,fs,800)))+8;o.h=lines.length*fs*1.15+6;persist();renderAll()});on('pText','focus',()=>snap());
  on('pFs','change',e=>{snap();o.fs=+e.target.value;const lines=String(o.text||'').split('\n');o.w=Math.max(...lines.map(l=>textW(l,o.fs,800)))+8;o.h=lines.length*o.fs*1.15+6;changed()});
  const applyWL=()=>{const wv=$('pW')?parseFt($('pW').value):null,lv=$('pL')?parseFt($('pL').value):null;snap();const p=pxf();
-   if(o.form==='symbol'){if(wv>0){const ow=o.w;o.w=wv*p;if(['servicedoor','sdhalf','pole','housecorner','meter','ac'].includes(o.type))o.h=o.type==='housecorner'?o.h:o.w;if(o.type==='sdfrench')o.h=o.w/2;}changed();return;}
-   if(o.form==='ellipse'&&!$('pL')){if(wv>0){o.dimW=o.dimL=wv;o.w=o.h=wv*p}else{o.dimW=o.dimL=null}changed();return;}
-   const tl=R.rot([o.cx-o.w/2,o.cy-o.h/2],[o.cx,o.cy],o.rot||0);
-   o.dimW=wv>0?wv:null;o.dimL=lv>0?lv:null;if(wv>0)o.w=wv*p;if(lv>0)o.h=lv*p;
-   const c=R.rot([tl[0]+o.w/2,tl[1]+o.h/2],tl,o.rot||0);o.cx=c[0];o.cy=c[1];
+   if(o.form==='symbol'){o.dimW=wv>0?wv:null;changed();return;}
+   if(o.form==='ellipse'&&!$('pL')){if(wv>0){o.dimW=o.dimL=wv}else{o.dimW=o.dimL=null}changed();return;}
+   o.dimW=wv>0?wv:null;o.dimL=lv>0?lv:null; /* typed sizes only set the label and the math; the drawing keeps its size */
    if(o.type==='garage'&&st.sheet==='concrete'&&o.dimW&&o.dimL&&!st.fields.cSizeW&&!st.fields.cSizeL){st.fields.cSizeW=String(o.dimW);st.fields.cSizeL=String(o.dimL);buildFieldForms();}
    if(o.type==='apron'&&st.sheet==='concrete'&&o.dimW&&o.dimL&&!st.fields.cApronW&&!st.fields.cApronL){st.fields.cApronW=String(o.dimW);st.fields.cApronL=String(o.dimL);buildFieldForms();}
    changed();};
  on('pW','change',applyWL);on('pL','change',applyWL);
  box.querySelectorAll('[data-seg]').forEach(inp=>inp.addEventListener('change',()=>{snap();const i=+inp.dataset.seg;o.segDims=o.segDims||[];const v=parseFt(inp.value);o.segDims[i]=v>0?v:null;changed()}));
  on('pSF','change',e=>{snap();const v=parseFloat(e.target.value);o.sfTyped=v>0?v:null;changed()});
- on('pDoor','change',e=>{const m=String(e.target.value||'').toLowerCase().replace(/×/g,'x').split('x');const a=parseFt(m[0]),b=m.length>1?parseFt(m[1]):null;if(!(a>0)){hint('Type the door like 16x7');return}snap();o.door=[a,b>0?b:(o.door||IT[o.type].door)[1]];o.w=a*pxf();changed();renderProps(true)});
+ on('pDoor','change',e=>{const m=String(e.target.value||'').toLowerCase().replace(/×/g,'x').split('x');const a=parseFt(m[0]),b=m.length>1?parseFt(m[1]):null;if(!(a>0)){hint('Type the door like 16x7');return}snap();o.door=[a,b>0?b:(o.door||IT[o.type].door)[1]];changed();renderProps(true)});
  on('pThk','change',e=>{snap();const v=parseFloat(e.target.value);o.thk=v>0?v:null;changed()});
  updateReadouts();}
 function updateReadouts(){const o=selObj();const el=$('pConc');if(!o||!el)return;const r=concreteRows().find(x=>x.o.id===o.id);if(!r){el.textContent='Type the size above to get square feet and yards.';return}
@@ -480,9 +486,11 @@ vp.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('.pr
  const p=toSheet(e);
  const panOnly=st.tool==='pan'||e.button===1||e.button===2||(st.fingerPan&&e.pointerType==='touch');
  if(panOnly){gest={k:'pan',s:vpXY(e),tx0:st.tx,ty0:st.ty};return}
+ if(st.tool==='draw'&&st.sel){const o=selObj();if(o){const h=nearestHandle(o,p);if(h){gest={k:'drag',mode:h.k,i:h.i,start:p,orig:JSON.parse(JSON.stringify(o)),pre:JSON.stringify(S().objects),moved:false};return}
+   if(hitObj(o,p,6/st.scale)){gest={k:'drag',mode:'move',start:p,orig:JSON.parse(JSON.stringify(o)),pre:JSON.stringify(S().objects),moved:false,tapSel:true};return}}}
  if(st.tool==='draw'){gest={k:'stroke',pts:[p],t0:performance.now()};return}
  if(st.tool==='erase'){gest={k:'erase',pre:JSON.stringify(S().objects),hit:false};eraseAt(p);return}
- if(st.tool==='select'){const o=selObj();if(o){const r=handleR()*1.5;const h=handlesFor(o).find(h=>Math.hypot(h.x-p[0],h.y-p[1])<=r);if(h){gest={k:'drag',mode:h.k,i:h.i,start:p,orig:JSON.parse(JSON.stringify(o)),pre:JSON.stringify(S().objects),moved:false};return}}
+ if(st.tool==='select'){const o=selObj();if(o){const h=nearestHandle(o,p);if(h){gest={k:'drag',mode:h.k,i:h.i,start:p,orig:JSON.parse(JSON.stringify(o)),pre:JSON.stringify(S().objects),moved:false};return}}
    const hit=hitTest(p,10/st.scale);if(hit){if(st.sel!==hit.id)selectObj(hit);gest={k:'drag',mode:'move',start:p,orig:JSON.parse(JSON.stringify(hit)),pre:JSON.stringify(S().objects),moved:false};return}
    if(st.sel)selectObj(null);gest={k:'pan',s:vpXY(e),tx0:st.tx,ty0:st.ty,tapInfo:p};}
 },{passive:false});
@@ -505,16 +513,24 @@ vp.addEventListener('pointerup',endPointer);vp.addEventListener('pointercancel',
 vp.addEventListener('wheel',e=>{e.preventDefault();const q=vpXY(e);if(e.ctrlKey||e.metaKey){zoomAt(Math.exp(-e.deltaY*0.01),q[0],q[1])}else{st.tx-=e.deltaX;st.ty-=e.deltaY;applyView()}},{passive:false});
 ['gesturestart','gesturechange','touchmove','touchstart','touchend'].forEach(t=>vp.addEventListener(t,e=>{if(e.target&&e.target.closest&&e.target.closest('.props,.morepanel'))return;e.preventDefault()},{passive:false}));
 vp.addEventListener('contextmenu',e=>e.preventDefault());
+function nearestHandle(o,p){let best=null,bd=handleHitR();handlesFor(o).forEach(h=>{const d=Math.hypot(h.x-p[0],h.y-p[1]);if(d<=bd){bd=d;best=h}});return best}
 function eraseAt(p){const h=hitTest(p,10/st.scale);if(h){S().objects=S().objects.filter(o=>o.id!==h.id);if(st.sel===h.id)st.sel=null;gest.hit=true;renderAll()}}
+function snapPt(p,exceptId){if(!st.snap)return p;const {A,Sg}=anchorsAndSegs(exceptId);const tol=16/st.scale;let best=null,bd=tol;A.forEach(a=>{const d=R.D(a,p);if(d<bd){bd=d;best=a}});if(best)return best.slice();
+ bd=tol*0.8;Sg.forEach(sg=>{const r=R.segDist(p,sg[0],sg[1]);if(r.d<bd){bd=r.d;best=r.pt}});return best?best.slice():p}
 function dragTo(p){const g=gest,o=selObj();if(!o)return;const dx=p[0]-g.start[0],dy=p[1]-g.start[1];if(Math.hypot(dx,dy)*st.scale>3)g.moved=true;if(!g.moved)return;const O=g.orig;
  if(g.mode==='move'){if(o.g==='box'){o.cx=O.cx+dx;o.cy=O.cy+dy}else o.pts=O.pts.map(q=>[q[0]+dx,q[1]+dy]);
    if(st.snap&&o.g==='box'&&o.form==='rect'){const {A}=anchorsAndSegs(o.id);let best=null,bd=12/st.scale;R.boxCorners(o).forEach(c=>A.forEach(a=>{const d=R.D(a,c);if(d<bd){bd=d;best=[a[0]-c[0],a[1]-c[1]]}}));if(best){o.cx+=best[0];o.cy+=best[1]}}}
- else if(g.mode==='corner'&&o.g==='box'){const oc=R.boxCorners(O)[(g.i+2)%4];const u=R.rot(p,oc,-(O.rot||0));let w=Math.abs(u[0]-oc[0]),h=Math.abs(u[1]-oc[1]);
+ else if(g.mode==='corner'&&o.g==='box'){if(o.type!=='text')p=snapPt(p,o.id);const oc=R.boxCorners(O)[(g.i+2)%4];const u=R.rot(p,oc,-(O.rot||0));let w=Math.abs(u[0]-oc[0]),h=Math.abs(u[1]-oc[1]);
    if(o.form==='ellipse'&&Math.abs(O.w-O.h)<1){w=h=Math.max(w,h)}if(o.form==='symbol'&&(o.type==='servicedoor'||o.type==='partydoor'||o.type==='pole')){w=h=Math.max(w,h)}if(o.type==='text'){const k=Math.max(.3,w/O.w);o.fs=Math.max(8,Math.round((O.fs||18)*k));const lines=String(o.text||'').split('\n');w=Math.max(...lines.map(l=>textW(l,o.fs,800)))+8;h=lines.length*o.fs*1.15+6}
-   w=Math.max(4,w);h=Math.max(4,h);const sx=Math.sign(u[0]-oc[0])||1,sy=Math.sign(u[1]-oc[1])||1;const c=R.rot([oc[0]+sx*w/2,oc[1]+sy*h/2],oc,O.rot||0);o.w=w;o.h=h;o.cx=c[0];o.cy=c[1];if(o.type!=='text'){o.dimW=null;o.dimL=null}}
+   w=Math.max(4,w);h=Math.max(4,h);const sx=Math.sign(u[0]-oc[0])||1,sy=Math.sign(u[1]-oc[1])||1;const c=R.rot([oc[0]+sx*w/2,oc[1]+sy*h/2],oc,O.rot||0);o.w=w;o.h=h;o.cx=c[0];o.cy=c[1];}
+ else if(g.mode==='side'&&o.g==='box'){const q0=snapPt(p,o.id);const a=O.rot||0;const u=R.rot(q0,[O.cx,O.cy],-a);const horiz=g.i===1||g.i===3;
+   const fixed=horiz?(g.i===1?O.cx-O.w/2:O.cx+O.w/2):(g.i===2?O.cy-O.h/2:O.cy+O.h/2);const mv=horiz?u[0]:u[1];let len=Math.max(4,g.i===1||g.i===2?mv-fixed:fixed-mv);
+   if(horiz){o.w=len;const ncx=g.i===1?fixed+len/2:fixed-len/2;const c=R.rot([ncx,O.cy],[O.cx,O.cy],a);o.cx=c[0];o.cy=c[1];if(o.form==='symbol'&&['servicedoor','sdhalf','pole','meter','ac'].includes(o.type))o.h=o.w;if(o.type==='sdfrench')o.h=o.w/2}
+   else{o.h=len;const ncy=g.i===2?fixed+len/2:fixed-len/2;const c=R.rot([O.cx,ncy],[O.cx,O.cy],a);o.cx=c[0];o.cy=c[1]}}
+ else if(g.mode==='radius'&&o.g==='box'){const r=Math.max(3,R.D(p,[O.cx,O.cy]));o.w=o.h=2*r;}
  else if(g.mode==='rotate'&&o.g==='box'){let a=Math.atan2(p[1]-O.cy,p[0]-O.cx)+Math.PI/2;const s15=Math.round(a/(15*DEG))*15*DEG;if(Math.abs(a-s15)<4*DEG)a=s15;o.rot=a}
  else if(g.mode==='vertex'&&o.g==='pts'){let q=p;if(st.snap){const {A}=anchorsAndSegs(o.id);let best=null,bd=14/st.scale;A.forEach(a=>{const d=R.D(a,q);if(d<bd){bd=d;best=a}});if(best)q=best.slice();else{const prev=O.pts[g.i-1]||(O.closed?O.pts[O.pts.length-1]:null);if(prev){if(Math.abs(q[1]-prev[1])*st.scale<8)q=[q[0],prev[1]];else if(Math.abs(q[0]-prev[0])*st.scale<8)q=[prev[0],q[1]];}}}
-   o.pts=O.pts.map(x=>x.slice());o.pts[g.i]=q;if(o.segDims){o.segDims[g.i]=null;o.segDims[(g.i-1+o.pts.length)%o.pts.length]=null}}
+   o.pts=O.pts.map(x=>x.slice());o.pts[g.i]=q;}
  renderAll();}
 
 /* ---------- tools + palette ---------- */

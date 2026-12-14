@@ -1915,7 +1915,8 @@ body.bg-zinc-950{
                                     <div>
                                         <label class="text-xs text-zinc-400 block mb-1">Siding color</label>
                                         <select id="sidingColor" onchange="syncSidingColorFields(); calculateEstimate()" class="calc-input w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-3 py-2 text-sm">
-                                            <option value="Light Gray" selected>Light Gray (default)</option>
+                                            <option value="Customer Choice" selected>Customer Choice (default)</option>
+                                            <option value="Light Gray">Light Gray</option>
                                             <option value="White">White</option>
                                             <option value="Gray">Gray</option>
                                             <option value="Charcoal">Charcoal</option>
@@ -1938,7 +1939,8 @@ body.bg-zinc-950{
                                     <div>
                                         <label class="text-xs text-zinc-400 block mb-1">Shingle color</label>
                                         <select id="shingleColor" onchange="calculateEstimate()" class="calc-input w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-3 py-2 text-sm">
-                                            <option value="Black" selected>Black (default)</option>
+                                            <option value="Customer Choice" selected>Customer Choice (default)</option>
+                                            <option value="Black">Black</option>
                                             <option value="Charcoal">Charcoal</option>
                                             <option value="Weathered Wood">Weathered Wood</option>
                                             <option value="Gray">Gray</option>
@@ -3313,6 +3315,10 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
             if(depthWrap) depthWrap.classList.toggle('hidden',!depthCustom);
             syncCarCapacityUI();
         }
+        /* 2026-12-14 (owner): siding + shingle color default to 'Customer Choice' and print on the sheet. The AI photo and photo-library
+           matching still need a real color, so they use the old defaults (Light Gray siding, Black shingles) when Customer Choice is selected. */
+        function agbPhotoColor(txt, def){ return /^\s*customer choice\s*$/i.test(String(txt==null?'':txt)) ? def : txt; }
+        function agbSheetColor(id){ const el=document.getElementById(id); if(!el) return 'Customer Choice'; const o=el.options&&el.selectedIndex>=0?el.options[el.selectedIndex]:null; const t=String((o&&o.text)||el.value||'').replace(/\s*\(default\)\s*$/i,'').trim(); return t||'Customer Choice'; }
         function syncSidingColorFields(){
             const label = document.getElementById('sidingColor')?.value || 'Light Gray';
             ['vinylColor','hardieColor'].forEach(id=>{
@@ -8124,9 +8130,9 @@ function agbCleanSheetHtml0(html){
         function agbSpecLines(){
             const L=[];
             const sid=(document.getElementById('sidingType')||{}).value||'vinyl';
-            const col=agbSelText('sidingColor')||((sid==='hardie'||sid==='lp')?agbSelText('hardieColor'):agbSelText('vinylColor')); // same priority as buildGarageAIPromptInner
+            const col=agbPhotoColor(agbSelText('sidingColor'),'Light Gray')||((sid==='hardie'||sid==='lp')?agbSelText('hardieColor'):agbSelText('vinylColor')); // same priority as buildGarageAIPromptInner
             L.push('SIDING: '+(sid==='hardie'?'James Hardie fiber-cement lap':sid==='lp'?'LP SmartSide engineered wood lap (cedar-grain texture, painted finish, not vinyl)':'vinyl lap')+' siding, color '+(col||'as selected')+', on every wall'+(((document.getElementById('roofType')||{}).value==='hip')?'':' incl. gable ends'));
-            L.push('ROOF SHINGLES: '+(agbSelText('shingleColor')||'Black')+' architectural asphalt shingles');
+            L.push('ROOF SHINGLES: '+agbPhotoColor(agbSelText('shingleColor')||'Black','Black')+' architectural asphalt shingles');
             const q=Math.max(1,Math.round(Number((document.getElementById('ohDoorQty')||{}).value)||1));
             L.push('OVERHEAD DOOR'+(q>1?'S':'')+': exactly '+q+' white '+(agbSelText('overheadDoorStyle')||'raised panel')+' door'+(q>1?'s':'')+', each '+String(agbSelText('overheadDoorWidth')||'16').replace(/[^0-9.]/g,'')+' ft wide x '+String(agbSelText('overheadDoorHeight')||'7').replace(/[^0-9.]/g,'')+' ft tall, on the FRONT wall only');
             const dp=agbOverheadDoorPositionLine(); if(dp && q===1) L.push(dp);
@@ -8235,7 +8241,7 @@ function agbCleanSheetHtml0(html){
             const hardieEl = document.getElementById('hardieColor');
             let colorTxt = 'Light Gray';
             if (sidingColorEl && sidingColorEl.selectedIndex >= 0) {
-                colorTxt = sidingColorEl.options[sidingColorEl.selectedIndex].text || sidingColorEl.value || colorTxt;
+                colorTxt = agbPhotoColor(sidingColorEl.options[sidingColorEl.selectedIndex].text || sidingColorEl.value || colorTxt, 'Light Gray');
             } else if ((sidingType === 'hardie' || sidingType === 'lp') && hardieEl && hardieEl.selectedIndex >= 0) {
                 colorTxt = hardieEl.options[hardieEl.selectedIndex].text || hardieEl.value || colorTxt;
             } else if (vinylEl && vinylEl.selectedIndex >= 0) {
@@ -8243,7 +8249,7 @@ function agbCleanSheetHtml0(html){
             }
             const shingleEl = document.getElementById('shingleColor');
             let shingleTxt = (shingleEl && shingleEl.selectedIndex >= 0)
-                ? (shingleEl.options[shingleEl.selectedIndex].text || shingleEl.value || 'Black')
+                ? agbPhotoColor(shingleEl.options[shingleEl.selectedIndex].text || shingleEl.value || 'Black', 'Black')
                 : 'Black';
             const wall = document.getElementById('wallHeight')?.value||'8';
             const doorH = document.getElementById('overheadDoorHeight')?.value||'7';
@@ -8837,9 +8843,9 @@ function agbCleanSheetHtml0(html){
 
                 const sidingType = document.getElementById('sidingType')?.value||'vinyl';
                 const sidingColorEl = document.getElementById('sidingColor');
-                let colorTxt = (sidingColorEl && sidingColorEl.selectedIndex>=0) ? (sidingColorEl.options[sidingColorEl.selectedIndex].text||'Light Gray') : 'Light Gray';
+                let colorTxt = (sidingColorEl && sidingColorEl.selectedIndex>=0) ? agbPhotoColor(sidingColorEl.options[sidingColorEl.selectedIndex].text||'Light Gray','Light Gray') : 'Light Gray';
                 const shingleEl = document.getElementById('shingleColor');
-                let shingleTxt = (shingleEl && shingleEl.selectedIndex>=0) ? (shingleEl.options[shingleEl.selectedIndex].text||'Charcoal') : 'Charcoal';
+                let shingleTxt = (shingleEl && shingleEl.selectedIndex>=0) ? agbPhotoColor(shingleEl.options[shingleEl.selectedIndex].text||'Charcoal','Black') : 'Charcoal';
                 const gutters = !!document.getElementById('gutters')?.checked;
                 const alum = !!document.getElementById('aluminumSoffit')?.checked;
                 const patioDepth = (roofPatioOn && typeof getRoofPatioDepth==='function') ? (getRoofPatioDepth()||6) : 6;
@@ -9180,7 +9186,7 @@ function agbCleanSheetHtml0(html){
             const car=q>=2?2.5:(w<16?1:2);
             const win=/window/i.test(((document.getElementById('overheadDoorStyle')||{}).value||''));
             let off=false; try{ off=Math.abs(Number(updateOverheadDoorOffsetControl().offset)||0)>0.001; }catch(e){}
-            const col=String((document.getElementById('sidingColor')||{}).value||'').toLowerCase();
+            const col=String(agbPhotoColor((document.getElementById('sidingColor')||{}).value||'','Light Gray')).toLowerCase();
             let best=null,bs=-1;
             AGB_GABLE_REF_SEEDS.forEach(p=>{ const sc=(p.doors===Math.min(q,2)?8:0)+(p.car===car?4:0)+(p.win===win?2:0)+(p.off===off?2:0)+(col&&p.color===col?1:0); if(sc>bs){bs=sc;best=p;} });
             return best && best.doors===Math.min(q,2) ? best : null;
@@ -9565,7 +9571,7 @@ function agbCleanSheetHtml0(html){
                 // Exact Wally row order.
                 addSpec('Garage Size', `${width}' x ${depth}'`);
                 addSpec('Roof Style', `${roofLabel} - ${pitch} Pitch`);
-                addSpec('Roofing', 'Architectural Shingles + 15lbs Felt Paper + Roof Vents');
+                addSpec('Roofing', 'Architectural Shingles + 15lbs Felt Paper + Roof Vents - Color: ' + agbSheetColor('shingleColor'));
                 addSpec('Roof Sheathing', (typeof sheathingSheetText==='function'?sheathingSheetText('roof'):(val('roofSheathSize')||'7/16"')+' '+(val('roofSheathType')||'OSB')));
                 if(checked('overhangEnabled')){
                     const overhangSizePrint=Number(val('overhangSize')||6);
@@ -9576,8 +9582,8 @@ function agbCleanSheetHtml0(html){
                 if(checked('roofPatioEnabled')){const d=getRoofPatioDepth(),side=checked('roofPatioSide'),span=side?depth:width;addSpec('Roof Patio',`${span}' x ${d}' ${side?'Side':'Rear'} Roof Patio - 4 Support Posts`);}
                 addSpec('Rafters', '2x6 16" O.C.');
                 addSpec('Wall Height', `${wallHeight}'`);
-                // Never print chosen color on the estimate sheet — material wording only
-                addSpec('Siding', sidingType === 'lp' ? 'LP Smart Side Siding' : sidingType === 'hardie' ? hardieWally : vinylWally);
+                // Owner 2026-12-14: show the chosen siding color, or Customer Choice
+                addSpec('Siding', (sidingType === 'lp' ? 'LP Smart Side Siding' : sidingType === 'hardie' ? hardieWally : vinylWally) + ' - Color: ' + agbSheetColor('sidingColor'));
                 addSpec(salesman.wally ? 'Wall Sheathing' : 'Double Wall', salesman.wally
                     ? (typeof sheathingSheetText==='function'?sheathingSheetText('wall'):((val('wallSheathSize')||'7/16"')+' '+(val('wallSheathType')||'OSB')))
                     : ((typeof sheathingSheetText==='function'?sheathingSheetText('wall'):((val('wallSheathSize')||'7/16"')+' '+(val('wallSheathType')||'OSB')))));
@@ -9635,15 +9641,15 @@ function agbCleanSheetHtml0(html){
                 addSpec('Garage Size', `${width}' x ${depth}'`);
                 addSpec('Wall Height', `${wallHeight} Feet`);
                 addSpec('Roof Style', `${roofType === 'gable' ? ((val('eaveDir') === 'sides' ? 'Reverse Gable' : 'Standard Gable')) : 'Hip'} - ${pitch} Pitch with Vents`);
-                // Never print chosen color on the estimate sheet — material wording only
-                addSpec('Siding', sidingType === 'lp' ? 'LP Smart Side Siding' : sidingType === 'hardie' ? 'Hardieboard / Cement Board Siding' : 'Premium Vinyl Siding');
+                // Owner 2026-12-14: show the chosen siding color, or Customer Choice
+                addSpec('Siding', (sidingType === 'lp' ? 'LP Smart Side Siding' : sidingType === 'hardie' ? 'Hardieboard / Cement Board Siding' : 'Premium Vinyl Siding') + ' - Color: ' + agbSheetColor('sidingColor'));
                 addSpec('Double Wall', (typeof sheathingSheetText==='function'?sheathingSheetText('wall'):((val('wallSheathSize')||'7/16"')+' '+(val('wallSheathType')||'OSB'))));
                 addSpec('Roof Sheathing', (typeof sheathingSheetText==='function'?sheathingSheetText('roof'):((val('roofSheathSize')||'7/16"')+' '+(val('roofSheathType')||'OSB'))));
                 addSpec('Eaves', `${getEavesInches()}" Eaves - 4 Sides Boxed`);
                 if(checked('roofPatioEnabled')){const d=getRoofPatioDepth(),side=checked('roofPatioSide'),span=side?depth:width;addSpec('Roof Patio',`${span}' x ${d}' ${side?'Side':'Rear'} Roof Patio - 4 Support Posts`);}
                 if(checked('gutters')) addSpec('Gutters', roofType === 'gable' ? 'Seamless Gutters 2 Sides - 2 Down Spouts' : 'Seamless Gutters 4 Sides - 2 Down Spouts');
                 addSpec('Cross Ties', '2x6 48 O.C');
-                addSpec('Roofing', 'Architectural Shingles + 15lbs Felt Paper');
+                addSpec('Roofing', 'Architectural Shingles + 15lbs Felt Paper - Color: ' + agbSheetColor('shingleColor'));
                 addSpec('Studs', `${wallHeight >= 10 ? '2x6' : '2x4'} 16" O.C.`);
                 addSpec('Rafters', '2x6 16" O.C.');
                 addSpec('Headers', '2 LVL Headers');
@@ -12205,6 +12211,7 @@ document.addEventListener('click', function(e){
             document.getElementById('aluminumSoffit').checked = false;
             if (document.getElementById('showWoodSoffitNote')) document.getElementById('showWoodSoffitNote').checked = false;
             document.getElementById('sidingType').value = 'vinyl';
+            ['sidingColor','shingleColor'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value='Customer Choice'; });
             if (document.getElementById('vinylColor')) document.getElementById('vinylColor').value = '#F5F5F5';
             if (document.getElementById('hardieColor')) document.getElementById('hardieColor').value = '#F5F5F5';
             const extrasCont = document.getElementById('extrasContainer');
@@ -13145,7 +13152,7 @@ function currentTags(){
   const patio=!!(document.getElementById('roofPatioEnabled')||{}).checked;
   const patioSide=patio&&!!(document.getElementById('roofPatioSide')||{}).checked;
   const alum=!!(document.getElementById('aluminumSoffit')||{}).checked;
-  return {patioSide,size:w+'x'+d,width:w,depth:d,carSize,roof:reverse?'reverse gable':roof,reverse,siding:val('sidingType'),color:val('sidingColor')||val('vinylColor'),colorFamily:colorFamily(val('sidingColor')||val('vinylColor')),ohDoors:n,doorStyle:val('overheadDoorStyle'),serviceDoor:val('doorType'),trim:alum?'aluminum':'wood',patio,...agbDoorPosTags()};
+  return {patioSide,size:w+'x'+d,width:w,depth:d,carSize,roof:reverse?'reverse gable':roof,reverse,siding:val('sidingType'),color:agbPhotoColor(val('sidingColor'),'Light Gray')||val('vinylColor'),colorFamily:colorFamily(agbPhotoColor(val('sidingColor'),'Light Gray')||val('vinylColor')),ohDoors:n,doorStyle:val('overheadDoorStyle'),serviceDoor:val('doorType'),trim:alum?'aluminum':'wood',patio,...agbDoorPosTags()};
 }
 function colorFamily(c){c=String(c||'').toLowerCase();if(/sage|green/.test(c))return 'green';if(/beige|almond|cream|tan|khaki/.test(c))return 'tan';if(/charcoal|black|dark/.test(c))return 'charcoal';if(/gray|grey|pewter/.test(c))return 'gray';if(/brown|clay|mocha/.test(c))return 'brown';if(/white/.test(c))return 'white';if(/navy|blue/.test(c))return 'navy';if(/red/.test(c))return 'red';return c;}
 // similarity of a library photo to the current estimate; null = hard-excluded from Recommended
@@ -13730,7 +13737,25 @@ run();setInterval(run,1500);document.addEventListener('change',run);})();
   }
   function doorName(d,i,arr){ if(d.type==='service'){ const n=arr.slice(0,i+1).filter(x=>x.type==='service').length; return n<=1?'Service door':(['','','Second','Third','Fourth','Fifth'][n]||(n+'th'))+' service door'; }
     if(d.type==='french') return 'French doors ('+(d.style==='fullview'?'Full View':'9 Light')+')'; return 'Party door'; }
-  window.agbDoorAddonLines=function(){ if(!on()) return []; const arr=list(); return arr.map((d,i)=>({name:doorName(d,i,arr),wall:wallTxt(d.wall),cost:price(d,i,arr)})).filter(x=>x.cost>0); };
+  /* 2026-12-14 (owner): extra party doors (every party door after the first, which is the primary one) print as ONE combined row. */
+  function firstPartyIdx(arr){ return arr.findIndex(x=>x.type==='party'); }
+  function isExtraParty(d,i,arr){ return d.type==='party' && i!==firstPartyIdx(arr); }
+  function partyText(doors){
+    const m=new Map();
+    doors.forEach(d=>{ const w=Number(d.w)||6, h=Number(d.h)||7, win=!!d.windows, k=w+'x'+h+(win?'w':''); const g=m.get(k)||{w:w,h:h,win:win,n:0}; g.n++; m.set(k,g); });
+    const g=[...m.values()].sort((a,b)=>(b.w-a.w)||(b.h-a.h)||(Number(a.win)-Number(b.win)));
+    return g.map(x=>x.n+'x '+x.w+'x'+x.h+(x.win?' (with windows)':'')).join(' & ')+(doors.length===1?' Party Door':' Party Doors');
+  }
+  // arr -> display entries: single doors as-is, all extra party doors folded into one entry at the first extra's position
+  function grouped(arr){
+    const out=[]; let grp=null;
+    arr.forEach((d,i)=>{ if(isExtraParty(d,i,arr)){ if(!grp){ grp={xparty:true,doors:[],idx:[]}; out.push(grp); } grp.doors.push(d); grp.idx.push(i); } else out.push({d:d,i:i}); });
+    return out;
+  }
+  function xpartyCost(g,arr){ return g.doors.reduce((t,d,k)=>t+(Number(price(d,g.idx[k],arr))||0),0); }
+  function xpartyName(g){ return g.doors.length===1?'Extra Party Door':'Extra Party Doors'; }
+  window.agbDoorAddonLines=function(){ if(!on()) return []; const arr=list();
+    return grouped(arr).map(e=>e.xparty?{name:xpartyName(e)+' ('+partyText(e.doors)+')',wall:e.doors.map(d=>wallTxt(d.wall)).join(', '),cost:xpartyCost(e,arr)}:{name:doorName(e.d,e.i,arr),wall:wallTxt(e.d.wall),cost:price(e.d,e.i,arr)}).filter(x=>x.cost>0); };
   function price(d,i,arr){ if(d.price!==undefined && d.price!==null && String(d.price)!=='') return Number(d.price)||0; return autoPrice(d,i,arr); }
   function wallTxt(w){ return (WALLS.find(x=>x[0]===w)||[0,w])[1]; }
   function desc(d){
@@ -13821,17 +13846,21 @@ run();setInterval(run,1500);document.addEventListener('change',run);})();
     const arr=list(); if(read()) syncLegacy(arr); else { lastLegacySig=legacySig(); lastJson=''; }
     let cost=0, missing=0;
     arr.forEach((d,i)=>{ const p=price(d,i,arr); if(p===null) missing++; else cost+=p; });
-    const label=arr.length?('Side/rear doors: '+arr.map((d,i)=>{ const p=price(d,i,arr); return p>0?doorName(d,i,arr)+' +$'+p.toLocaleString()+' (cost) — '+wallTxt(d.wall):desc(d); }).join('; ')):'No side/rear door';
+    const label=arr.length?('Side/rear doors: '+grouped(arr).map(e=>{ if(e.xparty){ const xp=xpartyCost(e,arr); return xpartyName(e)+' ('+partyText(e.doors)+')'+(xp>0?' +$'+xp.toLocaleString()+' (cost)':''); } const d=e.d,i=e.i; const p=price(d,i,arr); return p>0?doorName(d,i,arr)+' +$'+p.toLocaleString()+' (cost) — '+wallTxt(d.wall):desc(d); }).join('; ')):'No side/rear door';
     setTimeout(()=>render(false),0);
     return {cost,label,missing,doors:arr};
   };
   window.agbDoorSheetExtras=function(){
     if(!on()) return [];
     const arr=list();
-    return extras(arr).map(d=>{ const i=arr.indexOf(d), p=price(d,i,arr);
-      const name=d.type==='service'?'Additional Service Door':d.type==='french'?'French Doors':'Party Door';
-      return [name, desc(d).replace(/^[^—]*— /,'')+' — '+(d.type==='service'?'36"x80" Steel Door with Deadbolt Lock':d.type==='french'?'French Door Allowance ('+(d.style==='fullview'?'Full View':'9 Light')+')':((Number(d.w)||6)+"' x "+(Number(d.h)||7)+"' Steel Door"))+(p===null?' (price TBD)':'')];
+    const ex=extras(arr), xp=ex.filter(d=>d.type==='party'), rows=[];
+    let placed=false;
+    ex.forEach(d=>{ if(d.type==='party'){ if(placed) return; placed=true; const missing=xp.some(x=>price(x,arr.indexOf(x),arr)===null); rows.push([xp.length===1?'Extra Party Door':'Extra Party Doors', partyText(xp)+(missing?' (price TBD)':'')]); return; }
+      const i=arr.indexOf(d), p=price(d,i,arr);
+      const name=d.type==='service'?'Additional Service Door':'French Doors';
+      rows.push([name, desc(d).replace(/^[^—]*— /,'')+' — '+(d.type==='service'?'36"x80" Steel Door with Deadbolt Lock':'French Door Allowance ('+(d.style==='fullview'?'Full View':'9 Light')+')')+(p===null?' (price TBD)':'')]);
     });
+    return rows;
   };
   // Placement checks: front returns + total door width per wall
   const _val=window.validateGaragePlacementConflicts;

@@ -9097,7 +9097,7 @@ async function agbSaveDrawingToJob(){
     agbDrawStatus('Saved to job — opens on any device'+(hasSite?' (site plan attaches to permit PDF).':'.'));
   }catch(e){ console.warn('drawing job save',e); agbDrawStatus('Saved on this device only — job save failed: '+(e.message||e),true); }
 }
-async function agbFetchServerDrawing(sb,jobId){ const {data,error}=await sb.from('job_documents').select('*').eq('job_id',jobId).eq('document_type',AGB_DRAW_DOC).order('created_at',{ascending:false}).limit(1); if(error||!data||!data.length) return null;
+async function agbFetchServerDrawing(sb,jobId){ const {data,error}=await sb.from('job_documents').select('*').eq('job_id',jobId).eq('document_type',AGB_DRAW_DOC).not('file_name','like','sketch\\_%').order('created_at',{ascending:false}).limit(1); if(error||!data||!data.length) return null;
   const doc=data[0]; const dl=await sb.storage.from('job-documents').download(doc.storage_path); if(dl.error) return null; const png=new Uint8Array(await dl.data.arrayBuffer()); const t=agbPngGetText(png,'agbDrawing'); return t?{doc,png,data:JSON.parse(agbUnB64(t))}:null; }
 window.agbFetchServerDrawing=agbFetchServerDrawing;
 async function agbLoadServerDrawing(){

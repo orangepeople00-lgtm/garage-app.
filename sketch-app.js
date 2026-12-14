@@ -1,5 +1,5 @@
 /* Absolute Garage Builders — Sketch Drawing (sketch.html). 2026-12-14.
-   Hand-drawn concrete / obstruction sheets: pick an item, draw it, the stroke is cleaned up (straight lines, square corners,
+   Hand-drawn concrete / obstruction / proposed site plan / blank sheets: pick an item, draw it, the stroke is cleaned up (straight lines, square corners,
    true circles, joined ends). Every item is saved as typed data (type, geometry, label, dimensions) inside the saved PNG
    (tEXt chunk 'agbSketch'), the same way the Drawing App saves its drawings: bucket job-documents + a job_documents row.
    Concrete sheet -> document_type 'Concrete Sheet'; obstruction sheet -> 'Demolition Sheet' (existing paperwork types). */
@@ -24,12 +24,17 @@ const SHEETS={
   fields:{customerName:[184,167,314,29],jobAddress:[145,201,352,29],city:[77,238,420,29],homePhone:[146,272,352,29],workPhone:[145,309,352,29],
    contractor:[626,178,362,29],salesman:[636,216,350,29],oSizeW:[88,389,67,28],oSizeL:[184,389,67,28],oShed:[203,534,42,28],oWallHeight:[223,610,51,28],oNotes:[532,247,452,82]},
   checks:{wood:[159,425],stucco:[159,449],brick:[159,472],block:[159,496],doubleWall:[182,565],partitions:[182,588],wallHeightBox:[182,611],
-   hip:[159,681],gable:[159,704],flat:[159,727],hot:[159,750],shedRoof:[159,773],loft:[216,795],ceiling:[216,818],woodFloor:[165,956],dirt:[165,981]}}
+   hip:[159,681],gable:[159,704],flat:[159,727],hot:[159,750],shedRoof:[159,773],loft:[216,795],ceiling:[216,818],woodFloor:[165,956],dirt:[165,981]}},
+ /* letter-size sheets drawn by the app itself (no template image). 120 px = 1 printed inch. */
+ siteplan:{name:'Proposed site plan',img:'',letter:1,w:1020,h:1320,draw:{x:40,y:140,w:940,h:960},docType:'Site Plan Drawing',docLabel:'Site Plan Drawing',pxf:6,
+  fields:{},extra:['spLegal','spStreet','sheetDate','contractor','spNotes']},
+ blank:{name:'Blank drawing',img:'',letter:1,w:1020,h:1320,draw:{x:40,y:40,w:940,h:1150},docType:'Other',docLabel:'Blank Drawing (filed under Other)',pxf:12,
+  fields:{},extra:['bTitle','sheetDate','bNotes']}
 };
 const SHARED=[['customerName','Customer name'],['jobAddress','Address'],['city','City'],['homePhone','Phone (home)'],['workPhone','Phone (work)'],['salesman','Salesperson'],['salesPhone','Salesperson phone']];
 const FIELD_LABELS={contractor:'Contractor',cSizeW:'Size W',cSizeL:'Size L',cApronW:'Apron W',cApronL:'Apron L',cGrade:'Grade',cCode:'Code',cReturnFL:'Returns front L',cReturnFM:'Returns front M',cReturnFR:'Returns front R',
  cReturnRL:'Returns rear L',cReturnRM:'Returns rear M',cReturnRR:'Returns rear R',cWater:'Water ledge 4 sides',cRetaining:'Retaining wall',cSideLine:'Side line',cRearLine:'Rear line',cRidged:'Ridged',cOrCode:'Or code',
- cSurvey:'Survey',cWheeling:'Wheeling',cServicePadW:'Service door pad W',cServicePadL:'Service door pad L',cCollect:'Collect $',cNotes:'Notes',oSizeW:'Size W',oSizeL:'Size L',oShed:'Attached shed',oWallHeight:'Wall height (ft)',oNotes:'Notes'};
+ cSurvey:'Survey',spLegal:'Legal description (top line)',spStreet:'Street name (top of sheet)',sheetDate:'Date',spNotes:'Notes (title block)',bTitle:'Title',bNotes:'Notes (bottom strip)',cWheeling:'Wheeling',cServicePadW:'Service door pad W',cServicePadL:'Service door pad L',cCollect:'Collect $',cNotes:'Notes',oSizeW:'Size W',oSizeL:'Size L',oShed:'Attached shed',oWallHeight:'Wall height (ft)',oNotes:'Notes'};
 const CHECK_LABELS={wood:'Wood',stucco:'Stucco',brick:'Brick',block:'Block',doubleWall:'Double wall',partitions:'Partitions',wallHeightBox:'Wall height',hip:'Hip',gable:'Gable',flat:'Flat',hot:'Hot',shedRoof:'Shed',loft:'Loft',ceiling:'Ceiling',woodFloor:'Wood floor',dirt:'Dirt floor'};
 /* same list as Drawing.html DRAWING_SALESMEN */
 const SALESMEN={sam:{name:'Sam Barakat',phone:'708-351-6287'},ramsey:{name:'Ramsey',phone:'708-663-0197'},wally:{name:'Wally',phone:'708-205-2882'},tom:{name:'Tom',phone:'708-334-9470'},tomb:{name:'Tom Bartyzel',phone:'224-628-8710'}};
@@ -57,6 +62,10 @@ const ITEMS=[
  {k:'window',n:'Window',sym:1,lab:'WINDOW',def:[3,0.6]},
  {k:'pole',n:'Power Pole',sym:1,lab:'POLE',def:[1.5,1.5]},
  {k:'housecorner',n:'House Corner',sym:1,lab:'HOUSE',def:[12,12]},
+ {k:'north',n:'North Arrow',sym:1,lab:'',def:[4.5,6.5],only:['siteplan','blank']},
+ {k:'easement',n:'Easement',want:'line',lab:'EASEMENT',only:['siteplan','blank']},
+ {k:'street',n:'Street',want:'rectpoly',lab:'STREET',only:['siteplan','blank']},
+ {k:'alley',n:'Alley',want:'rectpoly',lab:'PUBLIC ALLEY',only:['siteplan','blank']},
  {k:'text',n:'Text',lab:''},
  {k:'free',n:'Freehand',want:'free',lab:''}
 ];
@@ -84,17 +93,22 @@ const ICON={
  pole:'<circle cx="13" cy="10" r="6" fill="none" stroke="#111" stroke-width="1.8"/><path d="M9 6l8 8M17 6l-8 8" stroke="#111" stroke-width="1.4"/>',
  housecorner:'<path d="M5 18 L5 4 L22 4" fill="none" stroke="#111" stroke-width="3"/>',
  text:'<text x="13" y="16" text-anchor="middle" font-size="16" font-weight="900" font-family="Arial" fill="#111">T</text>',
+ north:'<path d="M13 1 L19 18 L13 13 L7 18Z" fill="#111"/>',
+ easement:'<line x1="2" y1="10" x2="24" y2="10" stroke="#0369a1" stroke-width="2" stroke-dasharray="5 3"/>',
+ street:'<rect x="2" y="5" width="22" height="10" fill="#e5e7eb" stroke="#111" stroke-width="1.4"/><line x1="4" y1="10" x2="22" y2="10" stroke="#111" stroke-dasharray="3 2"/>',
+ alley:'<rect x="2" y="6" width="22" height="8" fill="#f3f4f6" stroke="#111" stroke-width="1.4"/>',
  free:'<path d="M2 14 C6 2, 10 20, 14 9 S 22 4, 24 12" fill="none" stroke="#111" stroke-width="2"/>'
 };
 
 /* ---------- state ---------- */
 const st={sheet:'concrete',item:'garage',tool:'draw',scale:.5,tx:0,ty:0,sel:null,
-  sheets:{concrete:{objects:[],history:[],future:[],pxf:12},obstruction:{objects:[],history:[],future:[],pxf:12}},
+  sheets:{concrete:{objects:[],history:[],future:[],pxf:12},obstruction:{objects:[],history:[],future:[],pxf:12},siteplan:{objects:[],history:[],future:[],pxf:6},blank:{objects:[],history:[],future:[],pxf:12}},
   fields:{},checks:{},showConcrete:true,grid:true,snap:true,lens:true,fingerPan:false};
 let jobId=new URLSearchParams(location.search).get('jobId')||'';
 const S=()=>st.sheets[st.sheet];
 const SH=()=>SHEETS[st.sheet];
-const pxf=()=>S().pxf||12;
+const pxf=()=>S().pxf||SH().pxf||12;
+const itemsFor=k=>ITEMS.filter(i=>!i.only||i.only.includes(k));
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 
 /* ---------- feet / inches ---------- */
@@ -154,6 +168,31 @@ function defs(){return '<defs><clipPath id="drawClip"><rect x="'+SH().draw.x+'" 
  '<pattern id="hExist" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="12" stroke="#ef4444" stroke-width="1.2"/></pattern>'+
  '<pattern id="hConc" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#eef0f3"/><circle cx="2" cy="2" r=".9" fill="#94a3b8"/><circle cx="6.5" cy="6" r=".7" fill="#94a3b8"/></pattern></defs>';}
 function txt(x,y,s,o){o=o||{};const fs=o.fs||15,anchor=o.anchor||'middle';return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" font-family="'+FONT+'" font-size="'+fs+'" font-weight="'+(o.wt||800)+'" text-anchor="'+anchor+'" fill="'+(o.fill||'#111')+'"'+(o.halo===false?'':' stroke="#fff" stroke-width="'+(o.hw||4)+'" stroke-linejoin="round" paint-order="stroke"')+(o.rot?' transform="rotate('+o.rot.toFixed(2)+' '+x.toFixed(1)+' '+y.toFixed(1)+')"':'')+(o.fit?' textLength="'+o.fit.toFixed(1)+'" lengthAdjust="spacingAndGlyphs"':'')+'>'+E(s)+'</text>';}
+function sheetDate(){return String(st.fields.sheetDate||'').trim()||new Date().toLocaleDateString('en-US')}
+function addrLine(){return [st.fields.jobAddress,st.fields.city].map(v=>String(v||'').trim()).filter(Boolean).join(', ')}
+function fitTxt(x,y,v,w,o){o=o||{};const fs=o.fs||16,wt=o.wt||800;const tw=textW(v,fs,wt);return txt(x,y,v,Object.assign({halo:false,fit:tw>w?w:0},o,{fs,wt}))}
+function cell(x,y,w,h,k,v){let s='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.5"/>';s+=txt(x+6,y+13,k,{fs:10,wt:800,anchor:'start',halo:false,fill:'#475569'});if(v)s+=fitTxt(x+8,y+h-9,v,w-16,{fs:17,anchor:'start'});return s}
+function chromeSVG(){const sh=SH();if(!sh.letter)return '';const d=sh.draw;let s='<rect x="0" y="0" width="'+sh.w+'" height="'+sh.h+'" fill="#fff"/><rect x="24" y="24" width="'+(sh.w-48)+'" height="'+(sh.h-48)+'" fill="none" stroke="#111" stroke-width="3"/>';
+ s+='<rect x="'+d.x+'" y="'+d.y+'" width="'+d.w+'" height="'+d.h+'" fill="none" stroke="#111" stroke-width="1"/>';
+ const ftIn=r2(120/pxf());
+ if(st.sheet==='siteplan'){
+  s+=txt(sh.w/2,66,'PROPOSED SITE PLAN',{fs:30,wt:900,halo:false});
+  s+=fitTxt(sh.w/2,92,String(st.fields.spLegal||'').trim().toUpperCase()||'LOT ___ IN BLOCK ___ IN ____________ SUBDIVISION',900,{fs:14,wt:700});
+  const street=String(st.fields.spStreet||'').trim().toUpperCase();
+  s+=txt(sh.w/2,116,'SCALE: 1" = '+ftIn+"' (when printed on letter paper)"+(street?'   •   STREET: '+street:''),{fs:13,wt:700,halo:false});
+  const y=1112,h=168;
+  s+='<rect x="40" y="'+y+'" width="520" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.5"/>'+txt(48,y+16,'NOTES',{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});
+  const notes=String(st.fields.spNotes||'').trim();if(notes)wrap(notes,500,15).slice(0,7).forEach((ln,i)=>{s+=txt(50,y+38+i*19,ln,{fs:15,wt:700,anchor:'start',halo:false})});
+  const x=576,w=404;s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="28" fill="#0f274b"/>'+txt(x+w/2,y+20,'PROPOSED SITE PLAN',{fs:15,wt:900,halo:false,fill:'#fff'});
+  const rows=[['CUSTOMER',st.fields.customerName],['ADDRESS',addrLine()],['DATE',sheetDate()],['SALESMAN',st.fields.salesman],['CONTRACTOR',String(st.fields.contractor||'').trim()||'Absolute Garage Builders']];
+  rows.forEach((r,i)=>{s+=cell(x,y+28+i*28,w,28,'',null);s+=txt(x+8,y+28+i*28+19,r[0],{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});const v=String(r[1]||'').trim();if(v)s+=fitTxt(x+108,y+28+i*28+20,v,w-116,{fs:15,anchor:'start'});s+='<line x1="'+(x+100)+'" y1="'+(y+28+i*28)+'" x2="'+(x+100)+'" y2="'+(y+56+i*28)+'" stroke="#111"/>'});
+ }else{
+  const y=1206,h=74;const cols=[[40,210,'TITLE',String(st.fields.bTitle||'').trim().toUpperCase()||'DRAWING'],[250,250,'CUSTOMER',st.fields.customerName],[500,330,'ADDRESS',addrLine()],[830,150,'DATE',sheetDate()]];
+  cols.forEach(c=>{s+=cell(c[0],y,c[1],h/2+6,c[2],String(c[3]||'').trim())});
+  const notes=String(st.fields.bNotes||'').trim();s+=cell(40,y+h/2+6,940,h/2-6,'',null);s+=txt(48,y+h-10,'NOTES',{fs:10,wt:900,anchor:'start',halo:false,fill:'#475569'});if(notes)s+=fitTxt(100,y+h-10,notes.replace(/\s+/g,' '),870,{fs:14,anchor:'start',wt:700});
+  s+=txt(d.x+d.w-6,d.y+d.h+12,'SCALE: 1" = '+ftIn+"'",{fs:10,wt:700,anchor:'end',halo:false,fill:'#475569'});
+ }
+ return s;}
 function fieldsSVG(){const sh=SH();let s='';
  if(st.sheet==='obstruction')s+='<rect x="686" y="147" width="250" height="21" fill="#fff"/>';
  Object.entries(sh.fields).forEach(([id,b])=>{let v=String(st.fields[id]==null?'':st.fields[id]).trim();
@@ -176,10 +215,13 @@ function styleOf(o){const t=o.type;
  if(t==='tree')return{st:'#166534',sw:2.4,fill:'rgba(22,101,52,.08)'};
  if(t==='dimension')return{st:'#111',sw:1.3,fill:'none'};
  if(t==='free')return{st:'#111',sw:2.2,fill:'none'};
+ if(t==='easement')return{st:'#0369a1',sw:2,fill:'none',dash:'12 6'};
+ if(t==='street')return{st:'#111',sw:2,fill:'rgba(229,231,235,.6)'};
+ if(t==='alley')return{st:'#111',sw:1.8,fill:'rgba(243,244,246,.7)'};
  return{st:'#111',sw:2.4,fill:'none'};}
 function ptsPath(p,closed){return 'M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')+(closed?' Z':'')}
 function segLen(o,i){const p=o.pts,a=p[i],b=p[(i+1)%p.length];const typed=o.segDims&&o.segDims[i];return typed!=null?typed:R.D(a,b)/pxf()}
-function lineLabels(o){let s='';const p=o.pts,n=p.length,segs=o.closed?n:n-1;const showLen=(st.lens&&['propline','fence','line','dimension'].includes(o.type))||o.type==='dimension'||(o.segDims&&o.segDims.some(v=>v!=null));
+function lineLabels(o){let s='';const p=o.pts,n=p.length,segs=o.closed?n:n-1;const showLen=(st.lens&&['propline','fence','line','dimension','easement'].includes(o.type))||o.type==='dimension'||(o.segDims&&o.segDims.some(v=>v!=null));
  let longest=0,li=0;for(let i=0;i<segs;i++){const L=R.D(p[i],p[(i+1)%n]);if(L>longest){longest=L;li=i}}
  for(let i=0;i<segs;i++){const a=p[i],b=p[(i+1)%n],L=R.D(a,b);if(L<26)continue;let an=Math.atan2(b[1]-a[1],b[0]-a[0])/DEG;if(an>90)an-=180;if(an<-90)an+=180;
    const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,nx=Math.sin(an*DEG),ny=-Math.cos(an*DEG);const off=o.type==='dimension'?-6:-7;
@@ -195,6 +237,7 @@ function symSVG(o){const w=o.w,h=o.h,t=o.type;let s='';const ft=fmtFt(objDims(o)
    }
  else if(t==='window'){s+='<rect x="'+(-w/2)+'" y="'+(-h/2)+'" width="'+w+'" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.6"/><line x1="'+(-w/2)+'" y1="0" x2="'+(w/2)+'" y2="0" stroke="#111" stroke-width="1"/>';}
  else if(t==='pole'){const r=w/2;s+='<circle cx="0" cy="0" r="'+r+'" fill="#fff" stroke="#111" stroke-width="2"/><path d="M'+(-r*.7)+' '+(-r*.7)+'L'+(r*.7)+' '+(r*.7)+'M'+(r*.7)+' '+(-r*.7)+'L'+(-r*.7)+' '+(r*.7)+'" stroke="#111" stroke-width="1.6"/>';}
+ else if(t==='north'){s+='<path d="M0 '+(-h/2+h*0.18)+' L'+(w/2)+' '+(h/2)+' L0 '+(h/2-h*0.22)+' L'+(-w/2)+' '+(h/2)+'Z" fill="#111"/>'+txt(0,-h/2+h*0.13,'N',{fs:Math.max(12,h*0.22),wt:900});}
  else if(t==='housecorner'){s+='<path d="M'+(-w/2)+' '+(h/2)+' L'+(-w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2)+'" fill="none" stroke="#111" stroke-width="3.5" stroke-linejoin="miter"/>';
    s+='<path d="M'+(-w/2)+' '+(h/2)+' L'+(-w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2)+' L'+(w/2)+' '+(-h/2-14)+' L'+(-w/2-14)+' '+(-h/2-14)+' L'+(-w/2-14)+' '+(h/2)+'Z" fill="url(#hHouse)" stroke="none"/>';}
  return s;}
@@ -205,7 +248,7 @@ function symLabel(o){const w=o.w,h=o.h,t=o.type,ft=fmtFt(objDims(o).w);let lx=0,
  else if(t==='pole'){ly=-w/2-12;txt0=o.label||'POLE'}
  else if(t==='housecorner'){lx=-w/2+w*0.35;ly=-h/2+h*0.35;txt0=o.label||'HOUSE';fs=13}
  if(!txt0)return null;const q=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],o.rot||0);/* keep text above the item when the symbol is flipped */
- if(t==='ohdoor'||t==='window'||t==='pole'){const a=readable(o.rot||0);const q2=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],a);return{x:q2[0],y:q2[1]+fs*.35,t:txt0,fs,fill}}
+ if(t==='north')return null;if(t==='ohdoor'||t==='window'||t==='pole'){const a=readable(o.rot||0);const q2=R.rot([o.cx+lx,o.cy+ly],[o.cx,o.cy],a);return{x:q2[0],y:q2[1]+fs*.35,t:txt0,fs,fill}}
  return{x:q[0],y:q[1]+fs*.35,t:txt0,fs,fill}}
 function objSVG(o){const y=styleOf(o);const dash=y.dash?' stroke-dasharray="'+y.dash+'"':'';let s='';
  if(o.g==='pts'){
@@ -213,7 +256,7 @@ function objSVG(o){const y=styleOf(o);const dash=y.dash?' stroke-dasharray="'+y.
    s+='<path d="'+ptsPath(o.pts,o.closed)+'" fill="'+(o.closed?y.fill:'none')+'" stroke="'+y.st+'" stroke-width="'+y.sw+'"'+dash+' stroke-linejoin="miter" stroke-linecap="square"/>';
    if(o.type==='fence'){const p=o.pts,n=p.length;for(let i=0;i<(o.closed?n:n-1);i++){const a=p[i],b=p[(i+1)%n],L=R.D(a,b),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;for(let d=12;d<L-6;d+=26){const cx=a[0]+ux*d,cy=a[1]+uy*d,k=4.5;s+='<path d="M'+(cx-k)+' '+(cy-k)+'L'+(cx+k)+' '+(cy+k)+'M'+(cx+k)+' '+(cy-k)+'L'+(cx-k)+' '+(cy+k)+'" stroke="#111" stroke-width="1.5"/>'}}}
    if(o.type==='dimension'&&o.pts.length===2){const [a,b]=o.pts,L=R.D(a,b)||1,nx=-(b[1]-a[1])/L*7,ny=(b[0]-a[0])/L*7;[a,b].forEach(q=>{s+='<line x1="'+(q[0]-nx)+'" y1="'+(q[1]-ny)+'" x2="'+(q[0]+nx)+'" y2="'+(q[1]+ny)+'" stroke="#111" stroke-width="1.5"/>'})}
-   if(CONC_KEYS.includes(o.type)||['house','existing'].includes(o.type)){if(o.closed)s+=boxLabel(o,centroid(o));}
+   if(CONC_KEYS.includes(o.type)||['house','existing','street','alley'].includes(o.type)){if(o.closed)s+=boxLabel(o,centroid(o));}
    else s+=lineLabels(o);
    return s;}
  if(o.g==='box'){const deg=(o.rot||0)/DEG;const tr='translate('+o.cx.toFixed(1)+' '+o.cy.toFixed(1)+') rotate('+deg.toFixed(2)+')';
@@ -225,7 +268,7 @@ function objSVG(o){const y=styleOf(o);const dash=y.dash?' stroke-dasharray="'+y.
    if(o.type==='existing'&&o.form==='rect')s+='<path d="M'+(-o.w/2)+' '+(-o.h/2)+'L'+(o.w/2)+' '+(o.h/2)+'M'+(o.w/2)+' '+(-o.h/2)+'L'+(-o.w/2)+' '+(o.h/2)+'" stroke="#b91c1c" stroke-width="1.4"/>';
    s+='</g>';s+=boxLabel(o,[o.cx,o.cy]);return s;}
  return s;}
-function boxLabel(o,c){const it=IT[o.type]||{};const lines=[];const name=o.label!=null&&o.label!==''?o.label:(it.lab||'');if(name)lines.push(name);
+function boxLabel(o,c){const it=IT[o.type]||{};const lines=[];const name=o.label!=null&&o.label!==''?o.label:(o.type==='garage'&&st.sheet==='siteplan'?'PROPOSED GARAGE':(it.lab||''));if(name)lines.push(name);
  if(o.g==='box'&&o.form==='rect'&&o.type!=='text'){const d=objDims(o);lines.push(fmtFt(d.w)+' x '+fmtFt(d.h));}
  if(o.g==='box'&&o.form==='ellipse'&&(o.type==='tree'||o.type==='circle')){const d=objDims(o);if(o.type==='circle'||o.dimW!=null)lines.push(Math.abs(d.w-d.h)<0.05?'⌀ '+fmtFt(d.w):fmtFt(d.w)+' x '+fmtFt(d.h));}
  if(CONC_KEYS.includes(o.type)){const a=objArea(o);if(a)lines.push(Math.round(a.sf)+' SF');}
@@ -249,7 +292,7 @@ function selSVG(){const o=selObj();if(!o)return '';const r=handleR();let s='<g p
  handlesFor(o).forEach(h=>{if(h.k==='rotate'){s+='<line x1="'+o.cx+'" y1="'+o.cy+'" x2="'+h.x+'" y2="'+h.y+'" stroke="#2563eb" stroke-width="'+(1/st.scale)+'" opacity=".5"/><circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="#16a34a" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';}
    else s+='<circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="#2563eb" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';});
  return s+'</g>';}
-function sheetMarkup(forExport){let s=defs();if(!forExport)s+=gridSVG();s+=fieldsSVG();s+='<g clip-path="url(#drawClip)">'+S().objects.map(objSVG).join('')+'</g>'+concreteBoxSVG();return s;}
+function sheetMarkup(forExport){let s=defs()+chromeSVG();if(!forExport)s+=gridSVG();s+=fieldsSVG();s+='<g clip-path="url(#drawClip)">'+S().objects.map(objSVG).join('')+'</g>'+concreteBoxSVG();return s;}
 function selObj(){return st.sel?S().objects.find(o=>o.id===st.sel)||null:null}
 let _rq=0;function renderAll(){if(_rq)return;_rq=requestAnimationFrame(()=>{_rq=0;renderNow()})}
 function renderNow(){const sh=SH();const svg=$('svg');svg.setAttribute('viewBox','0 0 '+sh.w+' '+sh.h);svg.setAttribute('width',sh.w);svg.setAttribute('height',sh.h);
@@ -286,7 +329,7 @@ function placeBox(type,cx,cy,wFt,hFt,form){const p=pxf();const o=newObj(type,{g:
  return addObj(o);}
 function nearestWall(p,tol){const {Sg}=anchorsAndSegs(null);let best=null,bd=tol;Sg.forEach(sg=>{const r=R.segDist(p,sg[0],sg[1]);if(r.d<bd){bd=r.d;best={pt:r.pt,a:Math.atan2(sg[1][1]-sg[0][1],sg[1][0]-sg[0][0]),c:sg.c||null}}});return best}
 function readable(a){a=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(a>Math.PI/2+1e-6&&a<=3*Math.PI/2+1e-6)a-=Math.PI;if(a>Math.PI)a-=2*Math.PI;return a}
-function placeSym(type,c,widthPx,rotA){const it=IT[type],p=pxf();let w=widthPx||it.def[0]*p;const swing=type==='servicedoor'||type==='partydoor';
+function placeSym(type,c,widthPx,rotA){const it=IT[type],p=pxf();let w=widthPx||it.def[0]*p;if(type==='north'){return addObj(newObj(type,{g:'box',form:'symbol',cx:c[0],cy:c[1],w:54,h:78,rot:0}))}const swing=type==='servicedoor'||type==='partydoor';
  let h=swing?w:(type==='pole'?w:(type==='housecorner'?(widthPx?w:it.def[1]*p):it.def[1]*p));
  let rot=rotA||0,inward=null;const wall=type==='pole'||type==='housecorner'?null:nearestWall(c,Math.max(24/st.scale,h));
  if(wall){c=wall.pt;rot=wall.a;inward=wall.c;}
@@ -323,9 +366,10 @@ function deleteSel(){const o=selObj();if(!o)return;snap();S().objects=S().object
 function dupSel(){const o=selObj();if(!o)return;const c=JSON.parse(JSON.stringify(o));c.id=uid();const d=24/st.scale;if(c.g==='box'){c.cx+=d;c.cy+=d}else c.pts=c.pts.map(q=>[q[0]+d,q[1]+d]);addObj(c);selectObj(c)}
 function rotateSel(deg){const o=selObj();if(!o)return;snap();const a=deg*DEG;if(o.g==='box')o.rot=((o.rot||0)+a);else{const c=centroid(o);o.pts=o.pts.map(q=>R.rot(q,c,a))}changed()}
 function typesFor(o){if(o.type==='text')return['text'];if(o.g==='box'&&o.form==='symbol')return ITEMS.filter(i=>i.sym).map(i=>i.k);
- if(o.g==='box')return['garage','apron','driveway','approach','sidewalk','slab','house','existing','tree','circle','line'];
- if(o.closed)return['garage','apron','driveway','approach','sidewalk','slab','house','existing','propline','fence','line'];
- return['propline','fence','line','dimension','free'];}
+ const x=k=>SH().letter?k:k.filter(t=>!(IT[t]&&IT[t].only));
+ if(o.g==='box')return x(['garage','apron','driveway','approach','sidewalk','slab','house','existing','street','alley','tree','circle','line']);
+ if(o.closed)return x(['garage','apron','driveway','approach','sidewalk','slab','house','existing','street','alley','propline','fence','easement','line']);
+ return x(['propline','fence','easement','line','dimension','free']);}
 let _propsKey='';
 function renderProps(force){const box=$('props');const o=selObj();if(!o){box.classList.remove('show');box.innerHTML='';_propsKey='';return}
  const key=o.id+'|'+st.sheet;if(!force&&key===_propsKey){updateReadouts();return}_propsKey=key;
@@ -431,7 +475,7 @@ function dragTo(p){const g=gest,o=selObj();if(!o)return;const dx=p[0]-g.start[0]
 function setTool(t){st.tool=t;if(t!=='select'&&t!=='draw')selectObj(null);updateButtons();renderAll();toolHint()}
 function setItem(k){st.item=k;st.tool='draw';selectObj(null);updateButtons();renderAll();toolHint()}
 function chipHTML(i){return '<button type="button" class="chip" data-item="'+i.k+'"><svg viewBox="0 0 26 20">'+(ICON[i.k]||'')+'</svg><span>'+E(i.n)+'</span></button>'}
-function buildPalettes(){['palBottom','palSide'].forEach(id=>{const el=$(id);el.innerHTML=ITEMS.map(chipHTML).join('');el.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setItem(b.dataset.item);if(id==='palSide')closeSide()}))})}
+function buildPalettes(){['palBottom','palSide'].forEach(id=>{const el=$(id);el.innerHTML=itemsFor(st.sheet).map(chipHTML).join('');el.querySelectorAll('[data-item]').forEach(b=>b.addEventListener('click',()=>{setItem(b.dataset.item);if(id==='palSide')closeSide()}))})}
 function updateButtons(){document.querySelectorAll('[data-item]').forEach(b=>b.classList.toggle('sel',st.tool==='draw'&&b.dataset.item===st.item));
  document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===st.tool));
  const dt=$('drawTool');if(dt)dt.innerHTML='<span class="dtI">✏️</span> <span class="dtN">'+E((IT[st.item]||{}).n||'Draw')+'</span>';
@@ -442,18 +486,18 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
 function openSide(){$('side').classList.add('open');$('backdrop').classList.add('show')}
 function closeSide(){$('side').classList.remove('open');$('backdrop').classList.remove('show')}
 $('menuBtn').addEventListener('click',()=>$('side').classList.contains('open')?closeSide():openSide());$('backdrop').addEventListener('click',closeSide);$('closeSideBtn').addEventListener('click',closeSide);
-function fieldHTML(id,label){const v=st.fields[id]==null?'':st.fields[id];if(id==='cNotes'||id==='oNotes')return '<div class="field"><label for="f_'+id+'">'+E(label)+'</label><textarea id="f_'+id+'" data-f="'+id+'">'+E(v)+'</textarea></div>';
+function fieldHTML(id,label){const v=st.fields[id]==null?'':st.fields[id];if(/Notes$/.test(id))return '<div class="field"><label for="f_'+id+'">'+E(label)+'</label><textarea id="f_'+id+'" data-f="'+id+'">'+E(v)+'</textarea></div>';
  return '<div class="field"><label for="f_'+id+'">'+E(label)+'</label><input id="f_'+id+'" data-f="'+id+'" value="'+E(v)+'"'+(/Phone/.test(id)?' inputmode="tel"':'')+'></div>';}
 function buildFieldForms(){const sh=SH();let h='<div class="field"><label for="salesPick">Pick salesperson</label><select id="salesPick"><option value="">—</option>'+Object.entries(SALESMEN).map(([k,v])=>'<option value="'+k+'">'+E(v.name)+'</option>').join('')+'</select></div>';
- SHARED.forEach(([id,l])=>{if(id==='salesPhone'&&st.sheet==='obstruction')return;h+=fieldHTML(id,l)});$('sharedFields').innerHTML=h;
- let m='';Object.keys(sh.fields).filter(id=>!SHARED.some(s=>s[0]===id)).forEach(id=>{m+=fieldHTML(id,FIELD_LABELS[id]||id)});
+ SHARED.forEach(([id,l])=>{if(id==='salesPhone'&&st.sheet!=='concrete')return;if(/Phone$/.test(id)&&SH().letter)return;h+=fieldHTML(id,l)});$('sharedFields').innerHTML=h;
+ let m='';Object.keys(sh.fields).concat(sh.extra||[]).filter(id=>!SHARED.some(s=>s[0]===id)).forEach(id=>{m+=fieldHTML(id,FIELD_LABELS[id]||id)});
  if(sh.checks){m+='<div class="field"><label>Checkboxes</label><div class="row2">'+Object.keys(sh.checks).map(k=>'<label style="display:flex;gap:6px;align-items:center;font-weight:600;color:#111;font-size:13px"><input type="checkbox" data-c="'+k+'" style="width:20px;height:20px;min-height:0;margin:0"'+(st.checks[k]?' checked':'')+'> '+E(CHECK_LABELS[k]||k)+'</label>').join('')+'</div></div>';}
  $('sheetFields').innerHTML=m;
  document.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{st.fields[el.dataset.f]=el.value;if(el.dataset.f==='city')renderAll();persist();renderAll();updateJobLine()}));
  document.querySelectorAll('[data-c]').forEach(el=>el.addEventListener('change',()=>{st.checks[el.dataset.c]=el.checked;persist();renderAll()}));
  $('salesPick').addEventListener('change',e=>{const s=SALESMEN[e.target.value];if(!s)return;st.fields.salesman=s.name;st.fields.salesPhone=s.phone;buildFieldForms();persist();renderAll()});}
 function updateJobLine(){const c=st.fields.customerName||'',a=st.fields.jobAddress||'';$('jobLine').textContent=c||a?[c,a].filter(Boolean).join(' • '):'No job picked';
- $('jobBox').innerHTML=jobId?'<b>'+E(c||'Job')+'</b><br>'+E([a,st.fields.city].filter(Boolean).join(', '))+'<br><span class="muted">Saves to this job as a '+E(SH().docType)+'.</span>':'No job picked. Pick one to fill the sheet and save to it.';}
+ $('jobBox').innerHTML=jobId?'<b>'+E(c||'Job')+'</b><br>'+E([a,st.fields.city].filter(Boolean).join(', '))+'<br><span class="muted">Saves to this job as a '+E(SH().docLabel||SH().docType)+'.</span>':'No job picked. Pick one to fill the sheet and save to it.';}
 
 /* ---------- local save ---------- */
 function storeKey(){return jobId?'agb_sketch_job_'+jobId:'agb_sketch_draft'}
@@ -462,7 +506,7 @@ function payload(){const sheets={};Object.keys(st.sheets).forEach(k=>{sheets[k]=
 let _pt=0;function persist(){clearTimeout(_pt);_pt=setTimeout(persistNow,300)}
 function persistNow(){clearTimeout(_pt);_pt=0;try{localStorage.setItem(storeKey(),JSON.stringify(payload()))}catch(e){}}
 window.addEventListener('pagehide',persistNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistNow()});
-function applyPayload(d,keepUrlFields){if(!d||d.app!=='agb-sketch')return false;Object.keys(st.sheets).forEach(k=>{const s=d.sheets&&d.sheets[k];st.sheets[k]={objects:(s&&s.objects)||[],history:[],future:[],pxf:(s&&s.pxf)||12}});
+function applyPayload(d,keepUrlFields){if(!d||d.app!=='agb-sketch')return false;Object.keys(st.sheets).forEach(k=>{const s=d.sheets&&d.sheets[k];st.sheets[k]={objects:(s&&s.objects)||[],history:[],future:[],pxf:(s&&s.pxf)||SHEETS[k].pxf||12}});
  st.fields=Object.assign({},d.fields||{});st.checks=Object.assign({},d.checks||{});if(d.showConcrete!=null)st.showConcrete=!!d.showConcrete;if(d.sheet&&SHEETS[d.sheet])st.sheet=d.sheet;st.sel=null;return true;}
 function fillFromUrl(overwrite){const q=new URLSearchParams(location.search);const set=(id,v)=>{if(v&&(overwrite||!String(st.fields[id]||'').trim()))st.fields[id]=v};
  set('customerName',q.get('customer'));set('jobAddress',q.get('address'));set('city',q.get('city'));set('homePhone',q.get('phone'));
@@ -513,7 +557,7 @@ function unb64(s){const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<b
 window.agbSketchPngText=pngGetText;
 function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
 async function renderCanvas(k){const sh=SH();const c=document.createElement('canvas');c.width=Math.round(sh.w*k);c.height=Math.round(sh.h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
- const tpl=await loadImg((sh.img.startsWith('data:')?sh.img:sh.img+'?v=1'));x.drawImage(tpl,0,0,c.width,c.height);
+ if(sh.img){const tpl=await loadImg((sh.img.startsWith('data:')?sh.img:sh.img+'?v=1'));x.drawImage(tpl,0,0,c.width,c.height);}
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+c.width+'" height="'+c.height+'" viewBox="0 0 '+sh.w+' '+sh.h+'">'+sheetMarkup(true)+'</svg>';
  const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const im=await loadImg(url);x.drawImage(im,0,0,c.width,c.height)}finally{URL.revokeObjectURL(url)}return c}
 function canvasBlob(c,type,q){return new Promise(r=>c.toBlob(r,type,q))}
@@ -536,7 +580,7 @@ async function saveToJob(){persistNow();if(_saving)return;
   /* keep one current copy: remove this user's older copies of the same sheet for this job (the new one is already saved) */
   try{const old=await c.from('job_documents').select('id,storage_path,file_name').eq('job_id',jobId).eq('uploaded_by',user.id).like('file_name','sketch\\_'+st.sheet+'\\_%');
    const rows=(old.data||[]).filter(x=>x.storage_path!==path);if(rows.length){await c.from('job_documents').delete().in('id',rows.map(x=>x.id));await c.storage.from('job-documents').remove(rows.map(x=>x.storage_path));}}catch(e){console.warn('old sketch cleanup',e)}
-  setStatus('saveStatus','Saved to the job as a '+SH().docType+' ('+new Date().toLocaleTimeString()+'). It opens on any device.','ok');hint('Saved to job ✓',2200);
+  setStatus('saveStatus','Saved to the job as a '+(SH().docLabel||SH().docType)+' ('+new Date().toLocaleTimeString()+'). It opens on any device.','ok');hint('Saved to job ✓',2200);
  }catch(e){console.warn('sketch job save',e);setStatus('saveStatus','Saved on this device only — job save failed: '+(e.message||e),'bad');hint('Job save failed — saved on this device',3500)}
  finally{_saving=false;renderAll()}}
 async function loadFromJob(){if(!jobId)return;const c=sb();if(!c)return;const user=await currentUser();if(!user)return;
@@ -555,7 +599,7 @@ async function exportPdf(){setStatus('exportStatus','Making PDF…');hint('Makin
  try{await loadPdfLib();const sel=st.sel;st.sel=null;const c=await renderCanvas(2);st.sel=sel;
   const tmp=document.createElement('div');const base=await window.html2pdf().set({jsPDF:{unit:'in',format:'letter',orientation:'portrait'}}).from(tmp).toPdf().get('pdf');
   const pdf=base;while(pdf.internal.getNumberOfPages()>1)pdf.deletePage(pdf.internal.getNumberOfPages());pdf.setPage(1);
-  const W=8.5,H=11,m=0.5,s=Math.min((W-2*m)/c.width,(H-2*m)/c.height),w=c.width*s,h=c.height*s;
+  const W=8.5,H=11,m=SH().letter?0:0.5,s=Math.min((W-2*m)/c.width,(H-2*m)/c.height),w=c.width*s,h=c.height*s;
   pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(W-w)/2,(H-h)/2,w,h);
   const blob=pdf.output('blob');download(blob,baseName()+'.pdf');setStatus('exportStatus','PDF downloaded (one letter page).','ok');hint('PDF ready ✓',2000);window._lastPdfPages=pdf.internal.getNumberOfPages();window._lastPdfBlob=blob;
  }catch(e){console.warn(e);setStatus('exportStatus','Could not make the PDF: '+(e.message||e),'bad');hint('PDF failed',2500)}}
@@ -566,13 +610,13 @@ window.goDash=function(){persistNow();location.href='index.html?v='+Date.now()};
 window.goDrawingApp=function(){persistNow();const q=new URLSearchParams(location.search);q.set('v',Date.now());location.href='Drawing.html?'+(jobId?q.toString():'fresh=1&v='+Date.now())};
 
 /* ---------- start ---------- */
-function afterLoad(){$('sheetSel').value=st.sheet;paper.style.width=SH().w+'px';paper.style.height=SH().h+'px';$('tpl').src=(SH().img.startsWith('data:')?SH().img:SH().img+'?v=1');$('scaleSel').value=String(pxf());$('showConcreteBox').checked=st.showConcrete;buildFieldForms();updateJobLine();scaleNote();fitArea();renderProps(true)}
+function afterLoad(){$('sheetSel').value=st.sheet;paper.style.width=SH().w+'px';paper.style.height=SH().h+'px';if(SH().img){$('tpl').style.display='';$('tpl').src=(SH().img.startsWith('data:')?SH().img:SH().img+'?v=1')}else{$('tpl').style.display='none';$('tpl').removeAttribute('src')}buildPalettes();if(!itemsFor(st.sheet).some(i=>i.k===st.item))st.item='garage';updateButtons();{const ss=$('scaleSel'),v=String(pxf());if(![...ss.options].some(o=>o.value===v)){const op=document.createElement('option');op.value=v;op.textContent='1 ft = '+v+' px';ss.appendChild(op)}ss.value=v;}$('showConcreteBox').checked=st.showConcrete;buildFieldForms();updateJobLine();scaleNote();fitArea();renderProps(true)}
 function scaleNote(){const d=SH().draw;$('scaleNote').textContent='Each small grid square is 1 ft; the drawing box holds about '+Math.floor(d.w/pxf())+' ft × '+Math.floor(d.h/pxf())+' ft.'}
 async function defaultSalesFromLogin(){if(String(st.fields.salesman||'').trim())return;const c=sb();if(!c)return;const u=await currentUser();if(!u)return;try{const r=await c.from('staff_profiles').select('username').eq('id',u.id).maybeSingle();const k=String(r&&r.data&&r.data.username||String(u.email||'').replace(/@absolute-garage\.local$/i,'').split('@')[0]).toLowerCase().trim();
  if(SALESMEN[k]&&!String(st.fields.salesman||'').trim()){st.fields.salesman=SALESMEN[k].name;st.fields.salesPhone=SALESMEN[k].phone;buildFieldForms();persist();renderAll()}}catch(e){}}
 function init(){buildPalettes();
  let raw=null;try{raw=localStorage.getItem(storeKey())}catch(e){}if(raw){try{applyPayload(JSON.parse(raw))}catch(e){}}
- fillFromUrl(false);if(new URLSearchParams(location.search).get('sheet')==='obstruction')st.sheet='obstruction';
+ fillFromUrl(false);{const qs=new URLSearchParams(location.search).get('sheet');if(qs&&SHEETS[qs])st.sheet=qs;}
  $('sheetSel').addEventListener('change',e=>{persistNow();st.sheet=e.target.value;st.sel=null;afterLoad();persist()});
  $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
  $('fitBtnW').onclick=fitWhole;$('areaBtnW').onclick=fitArea;$('fitToggle').onclick=()=>{st.view==='whole'?fitArea():fitWhole()};$('undoBtnN').onclick=undo;$('redoBtnN').onclick=redo;

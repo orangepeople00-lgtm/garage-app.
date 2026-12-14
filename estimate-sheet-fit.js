@@ -1,11 +1,11 @@
-/* Estimate sheet print/PDF fit v8: no html2pdf page-break spacers (they pushed the price box off the page); v7: a long estimate is captured at its full height (never clipped) and
+/* Estimate sheet print/PDF fit v9: added notes are never clipped in the PDF or print; v8: no html2pdf page-break spacers (they pushed the price box off the page); v7: a long estimate is captured at its full height (never clipped) and
    scaled uniformly into the 0.5in inset; v6: same designed 8.5x11 letter capture as v4
    (footer and full bottom bar, 0.5in safe inset, no reflow), plus reliable
    loading of the self-hosted html2pdf library and a Print/Save as PDF fallback.
    Do not reflow or restyle the sheet. */
 (function(global){
   var SAFE_MARGIN = 0.5; // inches
-  var AGB_SHEET_FIT_V = '8';
+  var AGB_SHEET_FIT_V = '9';
   var PDF_LIB_FILE = 'vendor/html2pdf.bundle.min.js';
   var PDF_LIB_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
   var PDF_WAIT_MS = 20000;
@@ -61,6 +61,147 @@
 
   /* Full height of the sheet in inches (never less than one letter page).
      The sheet must be in natural mode: width fixed, height auto. */
+  /* Added notes can be clipped in the PDF: on screen the edit buttons make the
+     item table taller, so the notes box beside it has more room. The PDF drops
+     those buttons, the table gets shorter, and the notes box (overflow hidden,
+     fixed max-height from the notes fit) cuts off the last notes. Let the notes
+     show in full and grow the sheet until every note sits above the footer. */
+  function unclipNotes(sheet){
+    var panel=sheet.querySelector('.notes-panel'), ul=sheet.querySelector('ul.notes');
+    [panel, ul].forEach(function(el){
+      if(!el) return;
+      el.style.setProperty('max-height','none','important');
+      el.style.setProperty('height','auto','important');
+      el.style.setProperty('overflow','visible','important');
+    });
+    if(ul){
+      ul.style.setProperty('flex','0 0 auto','important');
+      ul.style.setProperty('justify-content','flex-start','important');
+    }
+  }
+
+  function notesContentBottom(doc, sheet, lis){
+    var st=sheet.getBoundingClientRect().top;
+    var contentBottom=0;
+    var rg=doc.createRange();
+    for(var i=0;i<lis.length;i++){
+      var lb=lis[i].getBoundingClientRect().bottom-st;
+      if(lb>contentBottom) contentBottom=lb;
+      try{
+        rg.selectNodeContents(lis[i]);
+        var rr=rg.getClientRects();
+        for(var q=0;q<rr.length;q++){ var rb=rr[q].bottom-st; if(rb>contentBottom) contentBottom=rb; }
+      }catch(_){}
+    }
+    return contentBottom;
+  }
+
+  function notesOverflow(doc, sheet, lis){
+    void sheet.offsetHeight;
+    var st=sheet.getBoundingClientRect().top;
+    var panel=sheet.querySelector('.notes-panel');
+    var pb=panel ? (parseFloat(getComputedStyle(panel).paddingBottom)||0)+(parseFloat(getComputedStyle(panel).borderBottomWidth)||0) : 0;
+    var footer=sheet.querySelector('.footer');
+    var limit=footer ? footer.getBoundingClientRect().top-st : sheet.getBoundingClientRect().height;
+    // The notes panel must also end above the footer.
+    return notesContentBottom(doc, sheet, lis)+pb+6-limit;
+  }
+
+  /* html2canvas copy of the capture: the canvas size is already fixed, so the
+     sheet cannot grow. If notes still run past the footer, shrink the notes
+     text until every note fits above the footer. */
+  function shrinkNotesToFit(doc, sheet, lis){
+    var ul=sheet.querySelector('ul.notes');
+    var f=parseFloat(getComputedStyle(ul).fontSize)||13;
+    for(var k=0;k<24;k++){
+      if(notesOverflow(doc, sheet, lis)<=1) return;
+      f=Math.round((f-0.5)*10)/10;
+      if(f<6) return;
+      var r=function(n){ return (Math.round(n*10)/10)+'px'; };
+      ul.style.setProperty('font-size',r(f),'important');
+      ul.style.setProperty('line-height','1.25','important');
+      var items=sheet.querySelectorAll('ul.notes li');
+      for(var i=0;i<items.length;i++) items[i].style.setProperty('margin-bottom',r(f*0.3),'important');
+    }
+  }
+
+  function unclipNotesCss(doc){
+    var st=doc.getElementById('agbNotesUnclip');
+    if(!st){ st=doc.createElement('style'); st.id='agbNotesUnclip'; (doc.head||doc.documentElement).appendChild(st); }
+    st.textContent='html body .sheet .notes-panel,html body .sheet ul.notes,html body .sheet ul.notes li{max-height:none!important;overflow:visible!important;}'+
+      'html body .sheet .notes-panel{height:auto!important;}'+
+      'html body .sheet ul.notes{height:auto!important;flex:0 0 auto!important;justify-content:flex-start!important;}';
+  }
+
+  /* html2canvas draws the notes lower than the browser lays them out in the
+     capture (about one text line per note, and more for multi-line notes), so
+     notes that fit above the footer in the capture can still end up under the
+     footer in the PDF. Measure that extra and shrink the notes just enough. */
+  function shrinkNotesForCanvas(doc, sheet, lis){
+    try{
+      var ul=sheet.querySelector('ul.notes');
+      var f=parseFloat(getComputedStyle(ul).fontSize)||13;
+      var r=function(n){ return (Math.round(n*10)/10)+'px'; };
+      for(var k=0;k<16;k++){
+        void sheet.offsetHeight;
+        var lh=parseFloat(getComputedStyle(ul).lineHeight)||f*1.3;
+        var extra=0;
+        for(var i=0;i<lis.length;i++){
+          var h=lis[i].getBoundingClientRect().height;
+          var lines=Math.max(1, Math.round(h/lh));
+          extra+=0.5*lh*lines;
+        }
+        var over=notesOverflow(doc, sheet, lis)+extra;
+        if(over<=0) return;
+        if(f<=8) return;
+        f=Math.round((f-0.5)*10)/10;
+        ul.style.setProperty('font-size',r(f),'important');
+        ul.style.setProperty('line-height','1.3','important');
+        for(var j=0;j<lis.length;j++) lis[j].style.setProperty('margin-bottom',r(f*0.35),'important');
+      }
+    }catch(_){}
+  }
+
+  function growSheetForNotes(doc, sheet, pg){
+    try{
+      var ul=sheet.querySelector('ul.notes');
+      if(!ul) return;
+      var lis=ul.querySelectorAll('li');
+      if(!lis.length) return;
+      var fixed=sheet.style.getPropertyPriority('max-height')==='important' && sheet.style.getPropertyValue('max-height')!=='none' && sheet.style.getPropertyValue('max-height')!=='';
+      void sheet.offsetHeight;
+      var nfs=doc.getElementById('agbNotesFit');
+      var clipped=(ul.scrollHeight>ul.clientHeight+1) || notesOverflow(doc, sheet, lis)>1 || !!(nfs && nfs.textContent && nfs.textContent.length);
+      if(!clipped) return; // every note already shows: leave the sheet exactly as designed
+      // Notes are cut off (e.g. notes added while editing: the edit buttons made the
+      // table taller on screen, the PDF drops them, so the notes box is shorter).
+      // Use the notes' normal size, let them show in full, then fit them.
+      var nf=doc.getElementById('agbNotesFit');
+      if(nf && nf.textContent) nf.textContent='';
+      unclipNotes(sheet);
+      unclipNotesCss(doc);
+      if(fixed){
+        // Fixed capture size: never grow past it (the canvas would cut the bottom off).
+        var fh=sheet.style.getPropertyValue('height')||getComputedStyle(sheet).height;
+        sheet.style.setProperty('min-height',fh,'important');
+        sheet.style.setProperty('max-height',fh,'important');
+        sheet.style.setProperty('height',fh,'important');
+        if(notesOverflow(doc, sheet, lis)>1) shrinkNotesToFit(doc, sheet, lis);
+        return;
+      }
+      shrinkNotesForCanvas(doc, sheet, lis);
+      var ppi=pxPerIn(doc);
+      for(var pass=0; pass<5; pass++){
+        var over=notesOverflow(doc, sheet, lis);
+        if(over<=1) return;
+        var cur=sheet.getBoundingClientRect().height;
+        var nh=Math.ceil(((cur+over)/ppi)*100)/100;
+        sheet.style.setProperty('min-height',nh+'in','important');
+        void sheet.offsetHeight;
+      }
+    }catch(_){}
+  }
+
   function measureNaturalIn(doc, sheet, pg){
     try{
       void sheet.offsetHeight;
@@ -177,6 +318,7 @@
     applyDesign(document, pg, null);
     restoreDesignSize(sheet, pg, null);
     try{ if(typeof global.agbFitNoPhotoNotes==='function') global.agbFitNoPhotoNotes(document); }catch(_){}
+    growSheetForNotes(document, sheet, pg);
     var hIn=measureNaturalIn(document, sheet, pg);
     installPrintCss(document, hIn);
     applyDesign(document, pg, hIn);
@@ -581,6 +723,8 @@
       applyDesign(idoc, pg, null);
       try{ if(typeof global.agbFitNoPhotoNotes==='function') global.agbFitNoPhotoNotes(idoc); }catch(_){}
       void clone.offsetHeight;
+      growSheetForNotes(idoc, clone, pg);
+      void clone.offsetHeight;
       // Capture the whole sheet: a letter page, or taller when the estimate is long.
       var hIn=measureNaturalIn(idoc, clone, pg);
       applyDesign(idoc, pg, hIn);
@@ -612,6 +756,8 @@
             applyDesign(doc, pg, hIn);
             var sh=doc.querySelector('.sheet')||doc.getElementById('pdfExportSheet');
             if(sh) restoreDesignSize(sh, pg, hIn);
+            // Not adjusted here: html2canvas's own clone adds its notes-fit sizing, and
+            // the capture iframe has already been fitted before the canvas size was set.
           }
         },
         jsPDF:{unit:'in',format:'letter',orientation:pg.orient,compress:true}

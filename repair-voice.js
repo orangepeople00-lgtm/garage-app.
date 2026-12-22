@@ -36,7 +36,7 @@ function markup(){ const m=$('profitMode').value, v=parseFloat($('profitValue').
 ITEMS.forEach(it=>{ const orig=it.cost; it.cost=function(f,c){ const st=S.items[it.id]; if(st&&st.vprice>0){ const k='__vp_'+it.id; PRICES[k]={label:it.cat+' (price set by salesman)',unit:'job',price:Math.round(st.vprice/markup()*100)/100}; return [[it.cat+' — salesman price $'+Math.round(st.vprice).toLocaleString(),1,k]]; } return orig.apply(this,arguments); }; });
 
 /* ---------- field list for voice-core (id, plain label). Order = fill order. ---------- */
-function fields(){ const F=[['salesman','Salesman'],['customerName','Customer name'],['customerPhone','Customer phone'],['customerEmail','Customer email'],['customerAddress','Street address'],['customerCity','City, State ZIP (e.g. "Oak Lawn, IL 60453")'],
+function fields(){ const F=[['salesman','Sales Consultant'],['customerName','Customer name'],['customerPhone','Customer phone'],['customerEmail','Customer email'],['customerAddress','Street address'],['customerCity','City, State ZIP (e.g. "Oak Lawn, IL 60453")'],
   ['gW','Existing garage width ft'],['gD','Existing garage depth ft'],['roofStyle','Roof style'],['pitch','Roof pitch'],['showPill','Show size/roof pill on sheet'],
   ['insuranceJob','Insurance job (sheet says it is for insurance)'],['photoCount','Pictures on the sheet'],['exampleTag','"Example photo" tag on sheet picture'],
   ['damageNotes','Internal damage notes (what he SAW on site; not printed)'],['profitMode','Price by (total = pinned Total Project Price)'],['profitValue','Profit % / profit $ / total $ depending on profitMode']];

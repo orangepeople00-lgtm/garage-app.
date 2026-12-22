@@ -869,7 +869,7 @@ body.bg-zinc-950{
                         <div class="section-header flex items-center gap-x-2 mb-3 text-sm"><i class="fa-solid fa-user"></i><span>CUSTOMER</span></div>
                         <div class="customer-print-form grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="text-xs text-zinc-400 block mb-0.5">Salesman</label>
+                        <label class="text-xs text-zinc-400 block mb-0.5">Sales Consultant</label>
                         <select id="salesman" class="calc-input w-full bg-zinc-950 border border-zinc-700 text-white rounded-xl px-3 py-2.5 text-base min-h-[44px] focus:border-blue-500">
                             <option value="ramsey" selected>Ramsey Barakat</option>
                             <option value="sam">Sam</option>
@@ -2283,7 +2283,7 @@ body.bg-zinc-950{
                     <button type="button" id="salesmanCostSheetBtn" onclick="downloadSalesmanCostSheet(this)"
                             class="print-action col-span-2 w-full px-3 py-2.5 text-xs font-semibold bg-red-800 hover:bg-red-700 active:bg-red-900 transition-all rounded-xl flex items-center justify-center gap-x-2 text-white" style="background:#991b1b">
                         <i class="fa-solid fa-lock"></i>
-                        <span>Salesman Cost Sheet (internal PDF)</span>
+                        <span>Sales Consultant Cost Sheet (internal PDF)</span>
                     </button>
                 </div>
             </div>
@@ -5629,7 +5629,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
             gutters:'Gutters',aluminumSoffit:'Aluminum Soffit / Fascia',sidingType:'Siding Type',vinylColor:'Vinyl Color',
             hardieColor:'Hardie Color',firewallWalls:'Firewall Walls',hurricaneTies:'Hurricane Ties',
             profitMode:'Pricing Method',profitValue:'Pricing Input',additionalEstimateNotes:'Additional Notes',customExtras:'Custom Extras',
-            salesman:'Salesman',customerName:'Customer Name',customerEmail:'Customer Email',customerPhone1:'Customer Phone Number',customerPhone2:'Second Customer Phone Number',customerAddress:'Customer Address'
+            salesman:'Sales Consultant',customerName:'Customer Name',customerEmail:'Customer Email',customerPhone1:'Customer Phone Number',customerPhone2:'Second Customer Phone Number',customerAddress:'Customer Address'
         };
         function formatEstimateChangeValue(key,value){
             if(key==='customExtras'){
@@ -7633,7 +7633,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
         function buildEstimateTextForChatGPT(){
             const get=id=>{const e=document.getElementById(id); if(!e) return ''; return e.options&&e.selectedIndex>=0?e.options[e.selectedIndex].text:e.value;};
             const checked=id=>!!((document.getElementById(id)||{}).checked);
-            return `Absolute Garage Builders estimate currently selected:\nCustomer: ${get('customerName')}\nEmail: ${get('customerEmail')}\nPhone 1: ${get('customerPhone1')}\nPhone 2: ${get('customerPhone2')}\nAddress: ${get('customerAddress')}\nSalesman: ${get('salesman')}\nGarage: ${get('width')}' x ${get('depth')}', ${get('wallHeight')}' walls\nRoof: ${get('roofType')} ${get('pitch')}/12\nSiding: ${get('sidingType')} - ${get(/hardie|lp/.test((get('sidingType')||'').toLowerCase())?'hardieColor':'vinylColor')}\nOverhead door: ${get('overheadDoorWidth')}' x ${get('overheadDoorHeight')}' - ${get('overheadDoorStyle')}\nService door location: ${get('serviceDoorLocation')}\nGutters: ${checked('gutters')?'Yes':'No'}\nAluminum soffit/fascia: ${checked('aluminumSoffit')?'Yes':'No'}\nCustomer quote: ${(document.getElementById('customerQuote')||{}).textContent||''}\n\nPlease help me make changes to this estimate while preserving the standard ABG estimate-sheet wording and layout.`;
+            return `Absolute Garage Builders estimate currently selected:\nCustomer: ${get('customerName')}\nEmail: ${get('customerEmail')}\nPhone 1: ${get('customerPhone1')}\nPhone 2: ${get('customerPhone2')}\nAddress: ${get('customerAddress')}\nSales Consultant: ${get('salesman')}\nGarage: ${get('width')}' x ${get('depth')}', ${get('wallHeight')}' walls\nRoof: ${get('roofType')} ${get('pitch')}/12\nSiding: ${get('sidingType')} - ${get(/hardie|lp/.test((get('sidingType')||'').toLowerCase())?'hardieColor':'vinylColor')}\nOverhead door: ${get('overheadDoorWidth')}' x ${get('overheadDoorHeight')}' - ${get('overheadDoorStyle')}\nService door location: ${get('serviceDoorLocation')}\nGutters: ${checked('gutters')?'Yes':'No'}\nAluminum soffit/fascia: ${checked('aluminumSoffit')?'Yes':'No'}\nCustomer quote: ${(document.getElementById('customerQuote')||{}).textContent||''}\n\nPlease help me make changes to this estimate while preserving the standard ABG estimate-sheet wording and layout.`;
         }
 
         async function copyEstimateForChatGPT(){
@@ -13724,10 +13724,10 @@ run();setInterval(run,1500);document.addEventListener('change',run);})();
   function marginTxt(m){return m.price>0?(m.profit/m.price*100).toFixed(2)+'% of price':'—';}
   function headerHtml(pg){
     const hid=window._lastEstimateHistoryId||'';
-    return `<div class="cs-band">INTERNAL — SALESMAN COST SHEET — NOT FOR CUSTOMER</div>
-    <div class="cs-head"><div><div class="cs-co">Absolute Garage Builders</div><div class="cs-sub">Salesman Cost Sheet</div></div>
+    return `<div class="cs-band">INTERNAL — SALES CONSULTANT COST SHEET — NOT FOR CUSTOMER</div>
+    <div class="cs-head"><div><div class="cs-co">Absolute Garage Builders</div><div class="cs-sub">Sales Consultant Cost Sheet</div></div>
     <table class="cs-meta"><tr><td>Customer</td><td>${esc(v('customerName')||'—')}</td></tr><tr><td>Address</td><td>${esc(v('customerAddress')||'—')}</td></tr>
-    <tr><td>Salesman</td><td>${esc(v('salesman')||'—')}</td></tr><tr><td>Date</td><td>${new Date().toLocaleDateString('en-US')}</td></tr>
+    <tr><td>Sales Consultant</td><td>${esc(v('salesman')||'—')}</td></tr><tr><td>Date</td><td>${new Date().toLocaleDateString('en-US')}</td></tr>
     ${hid?`<tr><td>Estimate #</td><td>${esc(hid)}</td></tr>`:''}</table></div>
     <div class="cs-pg">Page ${pg}</div>`;
   }
@@ -14226,7 +14226,7 @@ window.agbVoice=AGBVoiceCore.create({
     ['overhangEnabled','Front overhang'],['overhangSize','Overhang size'],
     ['electricIncluded','Standard electric included'],['elecBase','Electric price $ (electrical base box, default $1,500; only if he says an amount)'],['evCharger','EV charger'],['evPrep','EV prep'],
     ['wallHeight','Wall height ft (any number, decimals OK e.g. 8.5)'],['extraLightsInterior','Extra interior lights (count)'],['extraLightsExterior','Extra exterior lights (count)'],['extraOutletsInterior','Extra interior outlets (count)'],['extraOutletsExterior','Extra exterior outlets (count)'],['electricSubpanel','Electric subpanel'],['threeWaySwitch','3-way switch'],['hurricaneTies','Hurricane ties'],['firewallWalls','Firewall (fire-rated) walls'],
-    ['customerName','Customer name'],['customerAddress','Customer / job street address (city goes in city)'],['customerPhone1','Customer phone'],['customerPhone2','Customer 2nd phone (spouse/other contact)'],['customerEmail','Customer email'],['salesman','Salesman'],['additionalEstimateNotes','Notes for the estimate sheet (only when he says note/add a note)'],
+    ['customerName','Customer name'],['customerAddress','Customer / job street address (city goes in city)'],['customerPhone1','Customer phone'],['customerPhone2','Customer 2nd phone (spouse/other contact)'],['customerEmail','Customer email'],['salesman','Sales Consultant'],['additionalEstimateNotes','Notes for the estimate sheet (only when he says note/add a note)'],
     ['profitMode','Price by (total = pinned Total Project Price)'],['profitValue','Total price set to $ (with profitMode total)']
   ],
   extraCatalog:['side_doors (use the side_doors argument, not fields) | walk doors: type service/french/party, wall left/right/rear/front-left/front-right, french style 9light/fullview'],

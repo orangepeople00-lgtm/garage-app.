@@ -214,7 +214,7 @@ tr.optrow td{background:#fff7e6}
     <div class="card">
       <div class="sh">👤 Customer &amp; job</div>
       <div class="f2">
-        <div><label class="l">Salesman</label><select id="salesman" class="c" onchange="calc()">
+        <div><label class="l">Sales Consultant</label><select id="salesman" class="c" onchange="calc()">
           <option value="ramsey" selected>Ramsey Barakat</option><option value="sam">Sam</option><option value="wally">Wally</option><option value="tom">Tom Milan</option><option value="tomb">Tom Bartyzel</option></select></div>
         <div><label class="l">Customer Name</label><input id="customerName" class="c" placeholder="Name" oninput="calc()"></div>
         <div><label class="l">Phone</label><input id="customerPhone" class="c" type="tel" placeholder="(773) 555-0000" oninput="calc()"></div>
@@ -758,6 +758,19 @@ function refreshSheetPhotosInDom(){
 function rowToolsHtml(){
   return '<div class="rs-row-tools noprint"><button type="button" class="rs-rt-btn" data-act="bullet" title="Add bullet line">+ Bullet</button><button type="button" class="rs-rt-btn" data-act="row" title="Add row below">+ Row</button><button type="button" class="rs-rt-btn" data-act="mode" title="Toggle Included / Option">✔/Opt</button><button type="button" class="rs-rt-btn del" data-act="del" title="Delete row">✕</button></div>';
 }
+/* 2026-12-22 (owner): never "Salesman" on paperwork. "Sales Consultant:", or "Owner:" when Sam (incl. old "Samer") makes the estimate. */
+function repairSalesIsSam(name){ return /^\s*sam(er)?(\s+barakat)?\s*$/i.test(String(name||'')); }
+function repairSalesLabel(sm){ return (sm && repairSalesIsSam(sm.name)) ? 'Owner:' : 'Sales Consultant:'; }
+function repairSalesLabelFix(root){
+  try{
+    (root||document).querySelectorAll('.rs-sales .rs-bl').forEach(function(el){
+      var t=(el.textContent||'').trim();
+      if(!/^sales\s*man\s*:?$/i.test(t)) return;
+      var box=el.closest('.rs-sales'); var nm=box&&box.querySelector('[data-bind-salesman="name"]');
+      el.textContent=repairSalesIsSam(nm?nm.textContent:'') ? 'Owner:' : 'Sales Consultant:';
+    });
+  }catch(_){}
+}
 function buildSheet(R){
   const sm=SALESMEN[$('salesman').value]||SALESMEN.ramsey;
   const v=id=>esc($(id).value.trim());
@@ -775,7 +788,7 @@ function buildSheet(R){
   +'<div class="rs-contact"><div class="r">'+icon('pin',2)+'<span contenteditable="true">3050 W. Irving Park Rd.<br>Chicago, IL 60618</span></div><div class="r">'+icon('phone',2)+'<span contenteditable="true">(773) 583-8800</span></div><div class="r">'+icon('globe',2)+'<span contenteditable="true">www.absolutegaragebuilders.com</span></div><div class="rs-lic"><span contenteditable="true">LICENSE NUMBER:</span><b contenteditable="true">TGC068760</b></div></div></div>'
   +'<div class="rs-band"><div class="rs-bc"><div class="rs-circ">'+icon('house',2.2)+'</div><div style="min-width:0;flex:1"><div class="rs-bl" contenteditable="true">PROJECT ADDRESS:</div><div class="rs-bv">'+ce(v('customerAddress'),'data-bind="customerAddress" data-ph="Street Address"')+'<br>'+ce(v('customerCity'),'data-bind="customerCity" data-ph="City, State ZIP"')+'</div></div></div>'
   +'<div class="rs-bc"><div class="rs-circ">'+icon('person',2.2)+'</div><div style="min-width:0;flex:1"><div class="rs-bl" contenteditable="true">CUSTOMER NAME:</div><div class="rs-bv">'+ce(v('customerName'),'data-bind="customerName" data-ph="Customer Name"')+'</div><div class="rs-bs'+(phoneVal?'':' noprint')+'">'+icon('phone',2)+ce(phoneVal,'data-bind="customerPhone" data-ph="Phone"')+'</div><div class="rs-bs'+(emailVal?'':' noprint')+'">'+icon('mail',2)+ce(emailVal,'data-bind="customerEmail" data-ph="Email"')+'</div></div></div>'
-  +'<div class="rs-bc"><div class="rs-sales"><div class="rs-bl" contenteditable="true">SALESMAN:</div><div class="rs-bv" style="font-size:16px">'+ce(esc(sm.name),'data-bind-salesman="name"')+'</div>'+(sm.phone?'<div class="rs-bs">'+icon('phone',2)+ce(esc(sm.phone),'data-bind-salesman="phone"')+'</div>':'')+(sm.email?'<div class="rs-bs">'+icon('mail',2)+ce(esc(sm.email),'data-bind-salesman="email"')+'</div>':'')+'</div></div></div>'
+  +'<div class="rs-bc"><div class="rs-sales"><div class="rs-bl" contenteditable="true">'+repairSalesLabel(sm)+'</div><div class="rs-bv" style="font-size:16px">'+ce(esc(sm.name),'data-bind-salesman="name"')+'</div>'+(sm.phone?'<div class="rs-bs">'+icon('phone',2)+ce(esc(sm.phone),'data-bind-salesman="phone"')+'</div>':'')+(sm.email?'<div class="rs-bs">'+icon('mail',2)+ce(esc(sm.email),'data-bind-salesman="email"')+'</div>':'')+'</div></div></div>'
   +'<div class="rs-title"><h1>'+ce('REPAIR ESTIMATE')+'</h1><div class="rs-sub">'+ce('REPAIR OF EXISTING GARAGE')+'</div>'+($('insuranceJob')&&$('insuranceJob').checked?'<div class="rs-insurance" contenteditable="true" style="margin:6px auto 0;display:inline-block;border:2px solid #b91c1c;color:#b91c1c;background:#fef2f2;font-weight:800;font-size:15px;padding:4px 14px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact">This estimate is prepared for insurance purposes.</div>':'')+'</div>'
   +(showPill?'<div class="rs-pillw"><span class="rs-pill" contenteditable="true">'+R.c.W+'’ x '+R.c.D+'’ EXISTING GARAGE<br>'+esc(R.c.roof)+'</span></div>':'')
   +buildSheetPhotosBlock()
@@ -880,6 +893,8 @@ function sheetAddRow(isOpt,afterTr){
 }
 function rsNormalizeSheet(root){
   root=root||document;var has=false;
+  try{ repairSalesLabelFix(root); }catch(_){}
+  try{ agbRepairPhotoFit(root); }catch(_){}
   try{
     root.querySelectorAll('#sheetPhotoSection,.rs-photos,.rs-photo').forEach(function(el){
       if(el.querySelector('img')){el.classList.remove('rs-nopic');if(el.id==='sheetPhotoSection')el.classList.remove('noprint');}
@@ -1178,7 +1193,7 @@ function repairSheetDoc(inner){
   const css=Array.from(document.querySelectorAll('style')).map(x=>x.textContent).join('\n');
   const tools='<div class="noprint rsd-bar"><button type="button" id="sheetSaveBtn" onclick="window.saveSheetEditsNow(true)" style="background:#16a34a">💾 Save Changes</button><button type="button" id="sheetEditRowsBtn" onclick="rsdToggle()">✏ Edit Rows</button><button type="button" onclick="rsdAddRow(false)">＋ Add Row</button><button type="button" onclick="rsdTriggerPhoto()">📷 Picture</button><button type="button" onclick="window.rsdPrint()">🖨 Print</button><button type="button" onclick="window.rsDownloadPdf(this)">⬇ Download PDF</button><input type="file" id="rsdPhotoInput" accept="image/*" style="display:none" onchange="rsdLoadPhoto(this)"><span id="popupChangeStatus">Tap any text or price to edit</span></div>';
   const js="<scr"+"ipt>(function(){"
-   +rsNormalizeSheet.toString()+rsDownloadPdf.toString()+"window.rsDownloadPdf=rsDownloadPdf;window.rsNormalizeSheet=rsNormalizeSheet;function norm(){rsNormalizeSheet(document);}norm();window.addEventListener('load',norm);document.addEventListener('input',norm,true);document.addEventListener('click',function(){setTimeout(norm,0);},true);"
+   +repairSalesIsSam.toString()+repairSalesLabelFix.toString()+agbRepairPhotoFit.toString()+agbRepairPhotoRefit.toString()+rsNormalizeSheet.toString()+rsDownloadPdf.toString()+"window.rsDownloadPdf=rsDownloadPdf;window.rsNormalizeSheet=rsNormalizeSheet;function norm(){rsNormalizeSheet(document);}norm();window.addEventListener('load',norm);document.addEventListener('input',norm,true);document.addEventListener('click',function(){setTimeout(norm,0);},true);"
    +"var _printing=false;"
    +"function isPrint(){return _printing||!!(window.matchMedia&&window.matchMedia('print').matches);}"
    +"window.rsdToggle=function(f){var m=document.getElementById('sheetModal')||document.body;var on=typeof f==='boolean'?f:!m.classList.contains('sheet-editing');m.classList.toggle('sheet-editing',on);document.body.classList.toggle('sheet-editing',on);var b=document.getElementById('sheetEditRowsBtn');if(b)b.textContent=on?'✓ Done Rows':'✏ Edit Rows';fit();};"
@@ -1496,4 +1511,79 @@ syncSignedInSalesman();
 </script>
 <script src="voice-core.js?v=20261118a"></script>
 <script src="repair-voice.js?v=20261031c"></script>
+<script>
+/* 2026-12-22: uploaded repair-sheet pictures keep their real proportions.
+   The photo box is a short wide strip with object-fit:cover, which cropped uploads on screen and in print,
+   and html2canvas (Download PDF) ignores object-fit, so it squeezed the whole picture into the strip.
+   For uploaded pictures (data: URLs) the box takes the picture's own shape and the <img> gets explicit
+   pixel width/height, so screen, print and html2canvas all draw it uncropped and undistorted.
+   Library pictures (library/... URLs) are left exactly as before. */
+function agbRepairPhotoFit(root){
+  root=root||document;
+  var boxes=[].slice.call(root.querySelectorAll('.rs-photo'));
+  if(!boxes.length) return;
+  if(!root.getElementById('agbRepairPhotoFitCss')){
+    var st=root.createElement('style'); st.id='agbRepairPhotoFitCss';
+    st.textContent='.rs-photo.agb-own-photo{height:var(--agb-ph) !important;display:flex !important;align-items:center;justify-content:center;background:#fff !important}';
+    (root.head||root.documentElement).appendChild(st);
+  }
+  var withImg=boxes.filter(function(b){return b.querySelector('img');});
+  var own=withImg.filter(function(b){return /^data:image\//i.test((b.querySelector('img').getAttribute('src')||'').trim());});
+  var changed=false;
+  if(!own.length){
+    boxes.forEach(function(b){ if(b.classList.contains('agb-own-photo')){ b.classList.remove('agb-own-photo'); b.style.removeProperty('--agb-ph'); changed=true; }
+      var im=b.querySelector('img'); if(im&&im.hasAttribute('data-agb-fit')){ ['width','height','object-fit','flex'].forEach(function(p){im.style.removeProperty(p);}); im.removeAttribute('data-agb-fit'); } });
+    if(changed) agbRepairPhotoRefit(root);
+    return;
+  }
+  var pending=false;
+  withImg.forEach(function(b){ var im=b.querySelector('img');
+    if(!(im.complete&&im.naturalWidth) && !im._agbFitWait){ im._agbFitWait=1; im.addEventListener('load',function(){ im._agbFitWait=0; setTimeout(function(){ agbRepairPhotoFit(root); },0); }); }
+    if(!(im.complete&&im.naturalWidth)) pending=true; });
+  if(pending) return;
+  var target=0;
+  withImg.forEach(function(b){ var im=b.querySelector('img'); var bw=b.clientWidth; if(!bw) return;
+    var h=bw/(im.naturalWidth/im.naturalHeight); var maxH=4.3*96; if(h>maxH) h=maxH; if(h>target) target=h; });
+  if(!target) return;
+  target=Math.round(target);
+  withImg.forEach(function(b){
+    var im=b.querySelector('img');
+    if(!b.classList.contains('agb-own-photo') || b.style.getPropertyValue('--agb-ph')!==target+'px') changed=true;
+    b.classList.add('agb-own-photo'); b.style.setProperty('--agb-ph',target+'px');
+    var bw=b.clientWidth, ar=im.naturalWidth/im.naturalHeight;
+    var iw=bw, ih=bw/ar; if(ih>target){ ih=target; iw=target*ar; }
+    var W=Math.round(iw)+'px', H=Math.round(ih)+'px';
+    if(im.style.getPropertyValue('width')!==W){ im.style.setProperty('width',W,'important'); changed=true; }
+    if(im.style.getPropertyValue('height')!==H){ im.style.setProperty('height',H,'important'); changed=true; }
+    im.style.setProperty('object-fit','contain','important'); im.style.flex='none'; im.setAttribute('data-agb-fit','1');
+  });
+  if(changed && !root.__agbPhotoRefitting){ root.__agbPhotoRefitting=1; try{ agbRepairPhotoRefit(root); }catch(_){} root.__agbPhotoRefitting=0;
+    /* the sheet fit may have changed the box width (scaling); settle once more */
+    withImg.forEach(function(b){ var im=b.querySelector('img'); var bw=b.clientWidth, ar=im.naturalWidth/im.naturalHeight; var iw=bw, ih=bw/ar; if(ih>target){ ih=target; iw=target*ar; } im.style.setProperty('width',Math.round(iw)+'px','important'); im.style.setProperty('height',Math.round(ih)+'px','important'); });
+  }
+}
+function agbRepairPhotoRefit(root){
+  var w=(root&&root.defaultView)||window;
+  if(typeof w.fitSheet==='function' && w.document===root){ w.fitSheet(); return; }
+  /* Standalone saved repair sheet (History): same one-page fit the document's own fit() does. */
+  var sh=root.getElementById('repairSheet'), inn=root.getElementById('rsIn'), s=root.getElementById('sheetScale');
+  if(!sh||!inn) return;
+  var z=s?s.style.zoom:''; if(s) s.style.zoom='';
+  inn.style.transform=''; inn.style.width='';
+  var phs=sh.querySelectorAll('.rs-photo'); phs.forEach(function(e){ e.style.height=''; });
+  var av=sh.clientHeight||1044, h=inn.scrollHeight;
+  if(h>av&&phs.length){ var cur=phs[0].offsetHeight||225; var nh=Math.max(139,cur-(h-av)); phs.forEach(function(e){ e.style.height=nh+'px'; }); h=inn.scrollHeight; }
+  if(h>av){ var k=av/h; inn.style.transform='scale('+k+')'; inn.style.transformOrigin='top left'; inn.style.width=(100/k)+'%'; }
+  var printing=false; try{ printing=!!(w.matchMedia&&w.matchMedia('print').matches); }catch(_){}
+  if(s&&!printing) s.style.zoom=z;
+}
+(function(){
+  var kick=function(){ try{ agbRepairPhotoFit(document); }catch(_){} };
+  window.addEventListener('load',function(){ kick(); setTimeout(kick,400); setTimeout(kick,1200); });
+  window.addEventListener('resize',function(){ setTimeout(kick,50); });
+  window.addEventListener('beforeprint',kick);
+  try{ new MutationObserver(function(){ clearTimeout(window.__agbPhotoKickT); window.__agbPhotoKickT=setTimeout(kick,60); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(_){}
+  kick();
+})();
+</script>
 </body></html>

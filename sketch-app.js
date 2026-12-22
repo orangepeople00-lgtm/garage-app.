@@ -36,7 +36,7 @@ const SHEETS={
  blank:{name:'Blank drawing',img:'',letter:1,w:1020,h:1320,draw:{x:40,y:40,w:940,h:1150},docType:'Other',docLabel:'Blank Drawing (filed under Other)',pxf:12,
   fields:{},extra:['bTitle','sheetDate','bNotes']}
 };
-const SHARED=[['customerName','Customer name'],['jobAddress','Address'],['city','City'],['homePhone','Phone (home)'],['workPhone','Phone (work)'],['salesman','Salesperson'],['salesPhone','Salesperson phone']];
+const SHARED=[['customerName','Customer name'],['jobAddress','Address'],['city','City'],['homePhone','Phone (home)'],['workPhone','Phone (work)'],['salesman','Sales Consultant'],['salesPhone','Sales Consultant phone']];
 const FIELD_LABELS={contractor:'Contractor',cSizeW:'Size W',cSizeL:'Size L',cApronW:'Apron W',cApronL:'Apron L',cGrade:'Grade',cCode:'Code',cReturnFL:'Returns front L',cReturnFM:'Returns front M',cReturnFR:'Returns front R',
  cReturnRL:'Returns rear L',cReturnRM:'Returns rear M',cReturnRR:'Returns rear R',cWater:'Water ledge 4 sides',cRetaining:'Retaining wall',cSideLine:'Side line',cRearLine:'Rear line',cRidged:'Ridged',cOrCode:'Or code',
  cSurvey:'Survey',spLegal:'Legal description (top line)',spStreet:'Street name (top of sheet)',sheetDate:'Date',spNotes:'Notes (title block)',bTitle:'Title',bNotes:'Notes (bottom strip)',cWheeling:'Wheeling',cServicePadW:'Service door pad W',cServicePadL:'Service door pad L',cCollect:'Collect $',cNotes:'Notes',oSizeW:'Size W',oSizeL:'Size L',oShed:'Attached shed',oWallHeight:'Wall height (ft)',oNotes:'Notes'};
@@ -211,8 +211,8 @@ function chromeSVG(){const sh=SH();if(!sh.letter)return '';const d=sh.draw;let s
   s+='<rect x="40" y="'+y+'" width="520" height="'+h+'" fill="#fff" stroke="#111" stroke-width="1.5"/>'+txt(48,y+16,'NOTES',{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});
   const notes=String(st.fields.spNotes||'').trim();if(notes)wrap(notes,500,15).slice(0,7).forEach((ln,i)=>{s+=txt(50,y+38+i*19,ln,{fs:15,wt:700,anchor:'start',halo:false})});
   const x=576,w=404;s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="28" fill="#0f274b"/>'+txt(x+w/2,y+20,'PROPOSED SITE PLAN',{fs:15,wt:900,halo:false,fill:'#fff'});
-  const rows=[['CUSTOMER',st.fields.customerName],['ADDRESS',addrLine()],['DATE',sheetDate()],['SALESMAN',st.fields.salesman],['CONTRACTOR',String(st.fields.contractor||'').trim()||'Absolute Garage Builders']];
-  rows.forEach((r,i)=>{s+=cell(x,y+28+i*28,w,28,'',null);s+=txt(x+8,y+28+i*28+19,r[0],{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});const ly=y+28+i*28+22;s+='<line x1="'+(x+108)+'" y1="'+ly+'" x2="'+(x+w-8)+'" y2="'+ly+'" stroke="#94a3b8" stroke-width="1"/>';const v=String(r[1]||'').trim();if(v)s+=lineVal(x+109,ly+1,v,w-118,{fs:15,wt:800});s+='<line x1="'+(x+100)+'" y1="'+(y+28+i*28)+'" x2="'+(x+100)+'" y2="'+(y+56+i*28)+'" stroke="#111"/>'});
+  const rows=[['CUSTOMER',st.fields.customerName],['ADDRESS',addrLine()],['DATE',sheetDate()],[salesTitleLabel(true),st.fields.salesman],['CONTRACTOR',String(st.fields.contractor||'').trim()||'Absolute Garage Builders']];
+  rows.forEach((r,i)=>{s+=cell(x,y+28+i*28,w,28,'',null);const dx=(i===3&&r[0]==='SALES CONSULTANT')?26:0;s+=txt(x+8,y+28+i*28+19,r[0],{fs:11,wt:900,anchor:'start',halo:false,fill:'#475569'});const ly=y+28+i*28+22;s+='<line x1="'+(x+108+dx)+'" y1="'+ly+'" x2="'+(x+w-8)+'" y2="'+ly+'" stroke="#94a3b8" stroke-width="1"/>';const v=String(r[1]||'').trim();if(v)s+=lineVal(x+109+dx,ly+1,v,w-118-dx,{fs:15,wt:800});s+='<line x1="'+(x+100+dx)+'" y1="'+(y+28+i*28)+'" x2="'+(x+100+dx)+'" y2="'+(y+56+i*28)+'" stroke="#111"/>'});
  }else{
   const y=1206,h=74;const cols=[[40,210,'TITLE',String(st.fields.bTitle||'').trim().toUpperCase()||'DRAWING'],[250,250,'CUSTOMER',st.fields.customerName],[500,330,'ADDRESS',addrLine()],[830,150,'DATE',sheetDate()]];
   cols.forEach(c=>{s+=cell(c[0],y,c[1],h/2+6,c[2],String(c[3]||'').trim())});
@@ -223,9 +223,10 @@ function chromeSVG(){const sh=SH();if(!sh.letter)return '';const d=sh.draw;let s
 function fieldsSVG(){const sh=SH();let s='';
  if(st.sheet==='obstruction')s+='<rect x="686" y="147" width="250" height="21" fill="#fff"/>';
  Object.entries(sh.fields).forEach(([id,b])=>{let v=String(st.fields[id]==null?'':st.fields[id]).trim();
+   let bb=b; if(id==='salesman'&&!salesLabelIsSam(st.fields.salesman)){ if(st.sheet==='obstruction') bb=[b[0]+62,b[1],b[2]-62,b[3]]; else if(st.sheet==='concrete') bb=[b[0]+72,b[1],b[2]-72,b[3]]; }
    if(id==='contractor'&&!v)v='Absolute Garage Builders';
    if(id==='cCollect'&&v){v='COLLECT '+(/^\$/.test(v.replace(/^collect\s*/i,''))?'':'$')+v.replace(/^collect\s*/i,'')}
-   if(!v)return;const [x,y,w,h]=b;
+   if(!v)return;const [x,y,w,h]=bb;
    const nl=sh.noteLines&&sh.noteLines[id];
    if(nl){const [y0,lh,max]=nl,fs=17,ind=id==='oNotes'?84:0;const lines=wrapFirst(v,w-12,fs,ind);lines.slice(0,max).forEach((ln,i)=>{s+=fitTxt(x+6+(i===0?ind:0),y0+i*lh-5,ln,w-12-(i===0?ind:0),{fs,anchor:'start'})});return;}
    s+=lineVal(x+6,(sh.lines&&sh.lines[id])||(y+h-3),v,w-10,{gap:3,center:w<=100});});
@@ -344,7 +345,23 @@ function selSVG(){const o=selObj();if(!o)return '';const r=handleR();let s='<g p
  handlesFor(o).forEach(h=>{if(h.k==='rotate'){s+='<line x1="'+o.cx+'" y1="'+o.cy+'" x2="'+h.x+'" y2="'+h.y+'" stroke="#2563eb" stroke-width="'+(1/st.scale)+'" opacity=".5"/><circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="#16a34a" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';}
    else s+=h.k==='side'?'<rect x="'+(h.x-r*.8)+'" y="'+(h.y-r*.8)+'" width="'+(r*1.6)+'" height="'+(r*1.6)+'" rx="'+(r*.35)+'" fill="#fff" stroke="#2563eb" stroke-width="'+(3/st.scale)+'"/>':'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+r+'" fill="'+(h.k==='radius'?'#f59e0b':'#2563eb')+'" stroke="#fff" stroke-width="'+(2/st.scale)+'"/>';});
  return s+'</g>';}
-function sheetMarkup(forExport){let s=defs()+chromeSVG();s+=fieldsSVG();s+='<g clip-path="url(#drawClip)">'+S().objects.map(objSVG).join('')+'</g>'+concreteBoxSVG();return s;}
+/* 2026-12-22 (owner): paperwork never says "Salesman"/"Salesperson". Title blocks say "Sales Consultant" (same capitals as the old label), or "Owner" when Sam (incl. old "Samer") is the salesperson. */
+function salesLabelIsSam(v){return /^\s*sam(er)?(\s+b(arakat)?\.?)?\s*$/i.test(String(v||''));}
+function salesTitleLabel(upper){const sam=salesLabelIsSam(st.fields.salesman);return upper?(sam?'OWNER':'SALES CONSULTANT'):(sam?'Owner':'Sales Consultant');}
+function salesLabelSVG(){const sh=SH();let s='';
+ if(st.sheet==='obstruction'){
+  /* printed "Salesman" sits at x 531-617, baseline ~222, underline y 224 */
+  s+='<rect x="527" y="204" width="107" height="19.8" fill="#fff"/>';
+  const lab=salesTitleLabel(false), sam=salesLabelIsSam(st.fields.salesman);
+  s+=txt(531,222,lab,{fs:sam?17:10.5,wt:700,anchor:'start',halo:false,fill:'#000'});
+ }else if(st.sheet==='concrete'){
+  /* printed "SALESPERSON" sits at x 30-187, y 1393-1416, underline y 1419 */
+  s+='<rect x="27" y="1390" width="164" height="28.5" fill="#fff"/>';
+  const lab=salesTitleLabel(true), sam=salesLabelIsSam(st.fields.salesman);
+  s+='<text x="31" y="1416" font-family="'+FONT+'" font-size="27" font-weight="400" text-anchor="start" fill="#000" textLength="'+(sam?62:228)+'" lengthAdjust="spacingAndGlyphs">'+lab+'</text>';
+ }
+ return s;}
+function sheetMarkup(forExport){let s=defs()+chromeSVG();s+=salesLabelSVG();s+=fieldsSVG();s+='<g clip-path="url(#drawClip)">'+S().objects.map(objSVG).join('')+'</g>'+concreteBoxSVG();return s;}
 function selObj(){return st.sel?S().objects.find(o=>o.id===st.sel)||null:null}
 let _rq=0;function renderAll(){if(_rq)return;_rq=requestAnimationFrame(()=>{_rq=0;renderNow()})}
 function renderNow(){const sh=SH();const svg=$('svg');svg.setAttribute('viewBox','0 0 '+sh.w+' '+sh.h);svg.setAttribute('width',sh.w);svg.setAttribute('height',sh.h);
@@ -590,7 +607,7 @@ function closeSide(){$('side').classList.remove('open');$('backdrop').classList.
 $('menuBtn').addEventListener('click',()=>$('side').classList.contains('open')?closeSide():openSide());$('backdrop').addEventListener('click',closeSide);$('closeSideBtn').addEventListener('click',closeSide);
 function fieldHTML(id,label){const v=st.fields[id]==null?'':st.fields[id];if(/Notes$/.test(id))return '<div class="field"><label for="f_'+id+'">'+E(label)+'</label><textarea id="f_'+id+'" data-f="'+id+'">'+E(v)+'</textarea></div>';
  return '<div class="field"><label for="f_'+id+'">'+E(label)+'</label><input id="f_'+id+'" data-f="'+id+'" value="'+E(v)+'"'+(/Phone/.test(id)?' inputmode="tel"':'')+'></div>';}
-function buildFieldForms(){const sh=SH();let h='<div class="field"><label for="salesPick">Pick salesperson</label><select id="salesPick"><option value="">—</option>'+Object.entries(SALESMEN).map(([k,v])=>'<option value="'+k+'">'+E(v.name)+'</option>').join('')+'</select></div>';
+function buildFieldForms(){const sh=SH();let h='<div class="field"><label for="salesPick">Pick sales consultant</label><select id="salesPick"><option value="">—</option>'+Object.entries(SALESMEN).map(([k,v])=>'<option value="'+k+'">'+E(v.name)+'</option>').join('')+'</select></div>';
  SHARED.forEach(([id,l])=>{if(id==='salesPhone'&&st.sheet!=='concrete')return;if(/Phone$/.test(id)&&SH().letter)return;h+=fieldHTML(id,l)});$('sharedFields').innerHTML=h;
  let m='';Object.keys(sh.fields).concat(sh.extra||[]).filter(id=>!SHARED.some(s=>s[0]===id)).forEach(id=>{m+=fieldHTML(id,FIELD_LABELS[id]||id)});
  if(sh.checks){m+='<div class="field"><label>Checkboxes</label><div class="row2">'+Object.keys(sh.checks).map(k=>'<label style="display:flex;gap:6px;align-items:center;font-weight:600;color:#111;font-size:13px"><input type="checkbox" data-c="'+k+'" style="width:20px;height:20px;min-height:0;margin:0"'+(st.checks[k]?' checked':'')+'> '+E(CHECK_LABELS[k]||k)+'</label>').join('')+'</div></div>';}

@@ -2674,7 +2674,7 @@ button.danger{color:#b42318}
 <div class="field"><label>Job address</label><input id="jobAddress"/></div>
 <div class="row">
 <div class="field"><label>City</label><input id="city"/></div>
-<div class="field"><label>Salesman</label><select id="salesman"><option value="">Select salesman</option>
+<div class="field"><label>Sales Consultant</label><select id="salesman"><option value="">Select sales consultant</option>
 <option value="sam">Sam Barakat</option>
 <option value="ramsey">Ramsey</option>
 <option value="wally">Wally</option>
@@ -2686,7 +2686,7 @@ button.danger{color:#b42318}
 <div class="field"><label>Work phone</label><input id="workPhone"/></div>
 </div>
 <div class="field"><label>Customer email</label><input id="customerEmail" type="email" placeholder="customer@email.com" autocomplete="email"/></div>
-<div class="field"><label>Salesman phone</label><input id="salesPhone"/></div>
+<div class="field"><label>Sales Consultant phone</label><input id="salesPhone"/></div>
 <div class="field"><label>Contractor name (this drawing)</label><input id="contractor" value="Absolute Garage Builders"/></div>
 </details></div>
 </aside>
@@ -2764,7 +2764,7 @@ button.danger{color:#b42318}
 <option value="obstruction">Obstruction Work Order</option>
 <option value="siteplan">Proposed Site Plan</option>
 </select></div>
-<div class="field"><label>Salesman</label><select id="wSalesman"><option value="">Select salesman</option>
+<div class="field"><label>Sales Consultant</label><select id="wSalesman"><option value="">Select sales consultant</option>
 <option value="sam">Sam Barakat</option>
 <option value="ramsey">Ramsey</option>
 <option value="wally">Wally</option>
@@ -2772,7 +2772,7 @@ button.danger{color:#b42318}
 <option value="tomb">Tom Bartyzel</option></select></div>
 </div>
 <input id="wCustomer" type="hidden"/><input id="wAddress" type="hidden"/><input id="wCity" type="hidden"/>
-<div class="field"><label>Salesman phone</label><input id="wSalesPhone"/></div>
+<div class="field"><label>Sales Consultant phone</label><input id="wSalesPhone"/></div>
 <div class="row compact-pair wizard-concrete-only">
 <div class="field"><label id="wGarageLabel">New garage slab (width x length)</label><input class="combo-dim" id="wGarageCombo" value="20 x 20"/></div>
 <div class="field"><label id="wApronLabel">New apron (width x depth)</label><input class="combo-dim" id="wApronCombo" value="20 x 3"/><div class="dim-hint">Width follows garage until manually changed.</div></div>
@@ -3128,6 +3128,43 @@ function changeZoom(mult){
   setTransform(ns,cx-px*ns,cy-py*ns); state.view='custom';
 }
 
+/* 2026-12-22 (owner): paperwork never says "Salesman"/"Salesperson". Title blocks say "Sales Consultant" (same capitals as the old label), or "Owner" when Sam (incl. old "Samer") is the salesperson. */
+function drawingSalesLabelIsSam(){
+  const sel=$('salesman'); let key=String(sel&&sel.value||'').toLowerCase().trim();
+  const txt=sel&&sel.value&&sel.selectedOptions&&sel.selectedOptions[0]?sel.selectedOptions[0].text:'';
+  const shown=String(($('sheet_salesman')||{}).value||'').trim();
+  const isSam=v=>/^\s*sam(er)?(\s+b(arakat)?\.?)?\s*$/i.test(String(v||''));
+  return /^(sam|samer)$/.test(key) || isSam(txt) || isSam(shown);
+}
+function drawingSalesTitleLabel(upper){ const sam=drawingSalesLabelIsSam(); return upper?(sam?'OWNER':'SALES CONSULTANT'):(sam?'Owner':'Sales Consultant'); }
+function renderDrawingSalesLabel(){
+  const old=paper.querySelector('#agbSalesLabelFix'); if(old) old.remove();
+  if(state.mode!=='concrete' && state.mode!=='obstruction') return;
+  const t=currentTemplate();
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.id='agbSalesLabelFix'; svg.setAttribute('width',t.w); svg.setAttribute('height',t.h); svg.setAttribute('viewBox','0 0 '+t.w+' '+t.h);
+  svg.style.cssText='position:absolute;left:0;top:0;pointer-events:none;z-index:1';
+  const sam=drawingSalesLabelIsSam();
+  let h='';
+  if(state.mode==='obstruction'){
+    h+='<rect x="527" y="204" width="107" height="19.8" fill="#fff"/>';
+    h+='<text x="531" y="222" font-family="Arial,Helvetica,sans-serif" font-size="'+(sam?17:10.5)+'" font-weight="700" fill="#000">'+drawingSalesTitleLabel(false)+'</text>';
+  }else{
+    h+='<rect x="27" y="1390" width="164" height="28.5" fill="#fff"/>';
+    h+='<text x="31" y="1416" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="400" fill="#000" textLength="'+(sam?62:228)+'" lengthAdjust="spacingAndGlyphs">'+drawingSalesTitleLabel(true)+'</text>';
+  }
+  svg.innerHTML=h;
+  fieldLayer.parentNode.insertBefore(svg, fieldLayer);
+  const inp=$('sheet_salesman');
+  if(inp && !sam){
+    /* absolute from the printed box, so calling this twice never shifts twice */
+    const bx=(state.mode==='obstruction'?obstructionFields:concreteFields).salesman;
+    const dx=state.mode==='obstruction'?62:72;
+    inp.style.left=(bx[0]+dx)+'px';
+    inp.style.width=Math.max(40,bx[2]-dx)+'px';
+    try{ fitSheetField(inp); }catch(_){}
+  }
+}
 function fieldInput(id,box,value=''){
   const [x,y,w,h]=box;
   const isNotes=(id==='cNotes'||id==='oNotes');
@@ -3239,6 +3276,7 @@ function renderSheet(){
     }
   });
   if(state.mode==='concrete') updateCollectDisplay();
+  try{ renderDrawingSalesLabel(); }catch(e){ console.warn('sales label',e); }
   if(state.mode==='obstruction') Object.entries(obstructionChecks).forEach(([k,v])=>checkbox(k,v));
   const oldPh=$('sitePlanPlaceholder'), oldBg=$('surveyBg');
   if(state.mode!=='siteplan'){if(oldPh)oldPh.style.display='none';if(oldBg)oldBg.style.display='none';}
@@ -4537,6 +4575,7 @@ function loadSharedInfo(){
 }
 SHARED_IDS.forEach(id=>$(id)?.addEventListener('input',saveSharedInfo));
 $('salesman')?.addEventListener('change',()=>syncDrawingSalesmanFromSelect('salesman'));
+$('salesman')?.addEventListener('change',()=>{try{renderDrawingSalesLabel();renderTitleBlock();}catch(_){}});
 $('contractor')?.addEventListener('input',()=>{ const sh=$('sheet_contractor'); if(sh && sh.value!==$('contractor').value){ sh.value=$('contractor').value; fitSheetField(sh); } try{scheduleDrawingPersist()}catch(_){} });
 $('wSalesman')?.addEventListener('change',()=>syncDrawingSalesmanFromSelect('wSalesman'));
 
@@ -8281,7 +8320,8 @@ function toggleMobilePanel(){
 #agbTitleBlock{position:absolute;right:14px;bottom:14px;z-index:72;background:#fff;border:2px solid #111;font:12px/1.3 Arial,Helvetica,sans-serif;color:#111;min-width:240px;max-width:330px}
 #agbTitleBlock .tb-head{background:#111;color:#fff;font-weight:800;padding:3px 8px;font-size:12px;letter-spacing:.3px}
 #agbTitleBlock .tb-row{display:flex;border-top:1px solid #111}
-#agbTitleBlock .tb-k{width:86px;flex:0 0 86px;padding:3px 6px;font-weight:800;border-right:1px solid #111;font-size:10px;text-transform:uppercase}
+#agbTitleBlock .tb-k{width:86px;flex:0 0 86px;white-space:nowrap;padding:3px 6px;font-weight:800;border-right:1px solid #111;font-size:10px;text-transform:uppercase}
+#agbTitleBlock.agb-tb-wide .tb-k{width:108px;flex-basis:108px}
 #agbTitleBlock .tb-v{flex:1;padding:3px 6px;min-height:14px;outline:0;white-space:nowrap;overflow:hidden;min-width:0}
 #agbTitleBlock .tb-v:focus{background:#fef9c3}
 .sw-garage,#paper.siteplan .obj[data-cat="garage"]{border:3px solid #1e3a8a!important;background:rgba(219,234,254,.6)!important}
@@ -8438,7 +8478,7 @@ function renderTitleBlock(){
   if(!show){if(tb)tb.remove();return}
   if(!tb||tb.parentNode!==paper){
     if(tb)tb.remove();tb=document.createElement('div');tb.id='agbTitleBlock';
-    tb.innerHTML='<div class="tb-head">PROPOSED SITE PLAN</div>'+TB_FIELDS.map(([k])=>`<div class="tb-row"><div class="tb-k">${k}</div><div class="tb-v" data-k="${k}" contenteditable="true"></div></div>`).join('');
+    tb.classList.toggle('agb-tb-wide',drawingSalesTitleLabel(true)==='SALES CONSULTANT');tb.innerHTML='<div class="tb-head">PROPOSED SITE PLAN</div>'+TB_FIELDS.map(([k])=>`<div class="tb-row"><div class="tb-k">${k==='Salesman'?drawingSalesTitleLabel(false):k}</div><div class="tb-v" data-k="${k}" contenteditable="true"></div></div>`).join('');
     ['pointerdown','touchstart','wheel'].forEach(t=>tb.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
     tb.addEventListener('input',e=>{
       const el=e.target.closest('.tb-v');if(!el)return;const k=el.dataset.k,t=el.textContent.trim();
@@ -8453,6 +8493,8 @@ function renderTitleBlock(){
     });
     paper.appendChild(tb);
   }
+  /* 2026-12-22: keep the sales label / column width in sync when the salesperson changes after the title block exists */
+  {const lab=drawingSalesTitleLabel(false); tb.classList.toggle('agb-tb-wide',drawingSalesTitleLabel(true)==='SALES CONSULTANT'); const kc=tb.querySelector('.tb-v[data-k="Salesman"]'); const kk=kc&&kc.previousElementSibling; if(kk&&kk.textContent!==lab) kk.textContent=lab;}
   tb.querySelectorAll('.tb-v').forEach(el=>{if(document.activeElement!==el){const v=tbValue(el.dataset.k);if(el.textContent!==v){el.textContent=v;el._fitDone=false}}
     if(!el._fitDone && el.isConnected){let fs=12;el.style.fontSize=fs+'px';while(fs>7&&el.scrollWidth>el.clientWidth+1){fs-=.5;el.style.fontSize=fs+'px'}el._fitDone=true}});
 }
@@ -8871,7 +8913,7 @@ const AGB_PULL_CFG={client:()=>getDrawingSupabase(),
  {k:'address',label:'Job address',cur:()=>g('jobAddress'),from:R=>R.address,set:v=>s('jobAddress',v)},
  {k:'city',label:'City',cur:()=>g('city'),from:R=>R.city,set:v=>s('city',v)},
  {k:'phone',label:'Home phone',cur:()=>g('homePhone'),from:R=>R.phone,set:v=>s('homePhone',v)},
- {k:'sales',label:'Salesman',cur:()=>g('salesman'),opts:()=>agbpRepOpts($('salesman')),from:R=>agbpRepVal($('salesman'),R.sales),set:v=>s('salesman',v)}
+ {k:'sales',label:'Sales Consultant',cur:()=>g('salesman'),opts:()=>agbpRepOpts($('salesman')),from:R=>agbpRepVal($('salesman'),R.sales),set:v=>s('salesman',v)}
  ]})()};
 
 </script>

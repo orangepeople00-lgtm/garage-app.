@@ -4507,7 +4507,7 @@ async function loadMyEstimatesForDrawing(){
     myEstimateHistoryCache=rows;
     if(status){
       if(rows.length){
-        status.textContent=rows.length+' estimate'+(rows.length===1?'':'s')+' loaded'+(username?' for '+username:'')+(isManager?' (manager — all salespeople)':'')+'. Tap a customer to fill the wizard.';
+        status.textContent=rows.length+' estimate'+(rows.length===1?'':'s')+' loaded'+(username?' for '+username:'')+(isManager?' (manager — all sales consultants)':'')+'. Tap a customer to fill the wizard.';
       }else if(rawCount===0){
         status.textContent='Signed in'+(username?' as '+username:'')+', but the database returned 0 estimates. If Wally can see his and you cannot, Supabase RLS on estimate_history is likely blocking this login.';
       }else{

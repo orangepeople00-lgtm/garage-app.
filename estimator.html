@@ -5244,7 +5244,7 @@ h2{font-size:13px;letter-spacing:.08em;margin:14px 0 6px;border-bottom:1px solid
             if(/failed to fetch|network|load failed|fetch|connection|offline|econn|503|502|504/.test(m))
                 return 'Could not reach the database (connection problem). Check the internet connection and press Retry.';
             if(err&&err.agbReason==='norows' || /permission|row-level|rls|42501|403|policy/.test(m))
-                return 'This estimate could not be updated — it may belong to another salesperson or was deleted. Ask Sam or Ramsey, or create the sheet again.';
+                return 'This estimate could not be updated — it may belong to another sales consultant or was deleted. Ask Sam or Ramsey, or create the sheet again.';
             if(/column|schema cache|pgrst204|42703/.test(m))
                 return 'The database is missing a field this version of the estimator uses. Please tell the office; your sheet is still open.';
             return 'The database did not accept the save'+(raw?' ('+raw.slice(0,140)+')':'')+'. Press Retry; if it keeps failing, tell the office.';
